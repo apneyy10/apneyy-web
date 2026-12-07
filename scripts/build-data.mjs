@@ -276,6 +276,34 @@ function write(rel, data) {
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
+/**
+ * Listings saved without map coordinates get them from the free US Census geocoder,
+ * so "Use my current location" can sort them by distance. Never fails the build.
+ */
+async function geocodeMissing(businesses) {
+  const todo = businesses.filter(b => (b.address.lat == null || b.address.lng == null) && b.address.line1);
+  let done = 0;
+  const one = async b => {
+    const a = b.address;
+    const q = [a.line1, a.city, `${a.state} ${a.postalCode}`.trim()].filter(Boolean).join(', ');
+    const url = `https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=${encodeURIComponent(q)}`;
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return;
+      const m = (await r.json())?.result?.addressMatches?.[0]?.coordinates;
+      if (typeof m?.x === 'number' && typeof m?.y === 'number') {
+        a.lat = +m.y.toFixed(5);
+        a.lng = +m.x.toFixed(5);
+        done++;
+      }
+    } catch {
+      /* offline or slow: leave it without coordinates */
+    }
+  };
+  for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(one));
+  if (todo.length) console.log(`[data] geocoded ${done}/${todo.length} listings without coordinates`);
+}
+
 async function main() {
   let raw = [];
   let catalog = null;
@@ -308,6 +336,7 @@ async function main() {
   const businesses = raw
     .map(toPublicBusiness)
     .filter(b => b.name && b.address.city && b.address.state);
+  if (source === 'firestore') await geocodeMissing(businesses);
 
   // Two listings can't share a URL.
   const seen = new Set();

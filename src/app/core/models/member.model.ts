@@ -26,6 +26,6 @@ export const REPORT_REASONS: readonly { id: ReportReason; label: string }[] = [
   { id: 'wrong_info', label: 'Wrong phone, address or hours' },
   { id: 'closed', label: 'Permanently closed' },
   { id: 'duplicate', label: 'Listed twice' },
-  { id: 'not_south_asian', label: 'No South Asian connection' },
+  { id: 'not_south_asian', label: 'No desi connection' },
   { id: 'other', label: 'Something else' },
 ];

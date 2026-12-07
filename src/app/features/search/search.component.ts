@@ -7,6 +7,7 @@ import { DataService } from '../../core/data/data.service';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { SEARCH_TOUR, TourService } from '../../core/ui/tour.service';
+import { LocationService } from '../../core/ui/location.service';
 import { DirectoryEntry } from '../../core/models/directory.model';
 import { EMPTY_FILTERS, SearchFilters, SortKey, facetCounts, runSearch } from '../../core/util/search.util';
 import { DIETARY, PRICE_RANGES, SERVICES } from '../../core/constants/listing-options.constant';
@@ -70,7 +71,12 @@ function toParams(f: SearchFilters): Params {
           <label class="relative sm:w-64">
             <span class="sr-only">Where</span>
             <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-saffron-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" /></svg>
-            <input class="apneyy-input !py-3 !pl-11" placeholder="City, state or ZIP" [ngModel]="f().where" (ngModelChange)="patch({ where: $event })" name="where" list="city-list" autocomplete="off" />
+            <input class="apneyy-input !py-3 !pl-11 !pr-12" [placeholder]="f().sort === 'distance' && origin() ? 'Near your current location' : 'City, state or ZIP'" [ngModel]="f().where" (ngModelChange)="patch({ where: $event })" name="where" list="city-list" autocomplete="off" />
+            <button type="button" (click)="useMyLocation()" [disabled]="geo.locating()" title="Use my current location" aria-label="Use my current location"
+              class="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl text-lg text-brand transition hover:bg-brand-light disabled:opacity-50"
+              [class.bg-brand-light]="f().sort === 'distance' && !!origin()" [class.animate-pulse]="geo.locating()">
+              <app-icon name="navigation" />
+            </button>
             <datalist id="city-list">
               @for (c of cityOptions(); track c) { <option [value]="c"></option> }
             </datalist>
@@ -254,7 +260,8 @@ export class SearchComponent implements OnDestroy {
   readonly f = signal<SearchFilters>(fromParams(this.route.snapshot.queryParams));
   readonly entries = signal<DirectoryEntry[] | null>(null);
   readonly loading = computed(() => this.entries() === null);
-  readonly origin = signal<{ lat: number; lng: number } | null>(null);
+  readonly geo = inject(LocationService);
+  readonly origin = this.geo.origin;
   readonly limit = signal(PAGE);
   readonly sheet = signal(false);
   private observer: IntersectionObserver | null = null;
@@ -288,8 +295,8 @@ export class SearchComponent implements OnDestroy {
 
   readonly heading = computed(() => {
     const f = this.f();
-    const what = f.categories.length === 1 ? this.cats.label(f.categories[0]) : f.group ? this.cats.groups().find(g => g.id === f.group)?.label : f.q ? `“${f.q}”` : 'South Asian businesses';
-    return f.where ? `${what} near ${f.where}` : f.q || f.categories.length || f.group ? `${what}` : 'Explore South Asian businesses';
+    const what = f.categories.length === 1 ? this.cats.label(f.categories[0]) : f.group ? this.cats.groups().find(g => g.id === f.group)?.label : f.q ? `“${f.q}”` : 'Desi businesses';
+    return f.where ? `${what} near ${f.where}` : f.q || f.categories.length || f.group ? `${what}` : 'Explore desi businesses';
   });
 
   readonly chips = computed(() => {
@@ -308,8 +315,8 @@ export class SearchComponent implements OnDestroy {
 
   constructor() {
     this.seo.set({
-      title: 'Explore South Asian businesses near you',
-      description: 'Search South Asian restaurants, grocers, salons, wedding vendors, temples and services across the US. Filter by language, Jain, halal, pure veg, price and open now.',
+      title: 'Explore desi businesses near you',
+      description: 'Search desi restaurants, grocers, salons, wedding vendors, temples and services across the US. Filter by language, Jain, halal, pure veg, price and open now.',
       path: '/search',
     });
 
@@ -367,16 +374,22 @@ export class SearchComponent implements OnDestroy {
     this.syncUrl();
   }
 
+  /** Sort by distance from where the shopper is now, instead of a typed city. */
+  useMyLocation(): void {
+    void this.geo.locate().then(p => {
+      if (p) this.patch({ where: '', sort: 'distance' });
+      else this.toast.show('We couldn’t get your location. Check location permission, or type a city or ZIP.', 'error');
+    });
+  }
+
   private locate(): void {
-    if (this.origin() || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      pos => this.origin.set({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => {
+    if (this.origin()) return;
+    void this.geo.locate().then(p => {
+      if (!p) {
         this.toast.show('We couldn’t get your location. Type a city or ZIP instead.', 'error');
         this.patch({ sort: 'relevance' });
-      },
-      { maximumAge: 600000, timeout: 10000 }
-    );
+      }
+    });
   }
 
   /** Typing updates the URL after a short pause so it can be shared and survives refresh. */

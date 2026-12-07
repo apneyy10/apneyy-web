@@ -17,7 +17,7 @@ import { IconComponent } from './icon.component';
       <div class="apneyy-container grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <app-logo [inverse]="true" />
-          <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/70">Apneyy means “our own”. Find South Asian restaurants, shops, services and community spaces across the US, all in one place.</p>
+          <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/70">Apneyy means “our own”. Find desi restaurants, shops, services and community spaces across the US, all in one place.</p>
           <a [href]="businessUrl" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">
             Own a business? List it free →
           </a>
@@ -42,7 +42,9 @@ import { IconComponent } from './icon.component';
         <div>
           <h2 class="text-sm font-bold uppercase tracking-[.14em] text-saffron">Help</h2>
           <ul class="mt-4 space-y-2.5 text-sm">
-            <li><button type="button" (click)="replayTour()" class="hover:text-white">Take the quick tour</button></li>
+            @if (tourEnabled) {
+              <li><button type="button" (click)="replayTour()" class="hover:text-white">Take the quick tour</button></li>
+            }
             <li><a routerLink="/privacy" class="hover:text-white">Privacy</a></li>
             <li><a routerLink="/terms" class="hover:text-white">Terms</a></li>
           </ul>
@@ -60,6 +62,7 @@ import { IconComponent } from './icon.component';
 export class FooterComponent {
   readonly cats = inject(CategoryService);
   private readonly tour = inject(TourService);
+  readonly tourEnabled = this.tour.enabled;
   private readonly router = inject(Router);
   readonly businessUrl = environment.businessPortalUrl;
   readonly email = environment.supportEmail;
