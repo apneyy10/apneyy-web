@@ -42,7 +42,7 @@ import { IconComponent } from './icon.component';
         <div>
           <h2 class="text-sm font-bold uppercase tracking-[.14em] text-saffron">Help</h2>
           <ul class="mt-4 space-y-2.5 text-sm">
-            @if (tourEnabled) {
+            @if (tourEnabled()) {
               <li><button type="button" (click)="replayTour()" class="hover:text-white">Take the quick tour</button></li>
             }
             <li><a routerLink="/privacy" class="hover:text-white">Privacy</a></li>
