@@ -3,6 +3,7 @@ import { ActivatedRouteSnapshot, provideRouter, withComponentInputBinding, withI
 import { provideClientHydration, withHttpTransferCacheOptions } from '@angular/platform-browser';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { routes } from './app.routes';
+import { FeaturesService } from './core/ui/features.service';
 import { CategoryService } from './core/data/category.service';
 
 function leafPath(s: ActivatedRouteSnapshot): string {
@@ -35,6 +36,12 @@ export const appConfig: ApplicationConfig = {
       multi: true,
       useFactory: (cats: CategoryService) => () => cats.load(),
       deps: [CategoryService],
+    },
+    {
+      provide: APP_INITIALIZER,
+      multi: true,
+      useFactory: (f: FeaturesService) => () => f.load(),
+      deps: [FeaturesService],
     },
   ],
 };

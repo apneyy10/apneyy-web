@@ -94,6 +94,18 @@ async function fetchVerifiedBusinesses() {
   return all;
 }
 
+/** Show/hide switches the admin portal saves in categories/siteFeatures. */
+async function fetchFeatures() {
+  try {
+    const doc = await fetchJson(`${BASE}/categories/siteFeatures?key=${API_KEY}`);
+    const data = decodeFields(doc.fields || {});
+    return data.web && typeof data.web === 'object' ? data.web : null;
+  } catch (e) {
+    if (e.status !== 404) console.warn(`[data] categories/siteFeatures not read (${e.message}); using default sections.`);
+    return null;
+  }
+}
+
 async function fetchCatalog() {
   try {
     const doc = await fetchJson(`${BASE}/categories/catalog?key=${API_KEY}`);
@@ -307,6 +319,7 @@ async function geocodeMissing(businesses) {
 async function main() {
   let raw = [];
   let catalog = null;
+  let features = null;
   let source = 'firestore';
 
   if (USE_SAMPLE) {
@@ -314,7 +327,7 @@ async function main() {
     source = 'sample';
   } else {
     try {
-      [raw, catalog] = await Promise.all([fetchVerifiedBusinesses(), fetchCatalog()]);
+      [raw, catalog, features] = await Promise.all([fetchVerifiedBusinesses(), fetchCatalog(), fetchFeatures()]);
     } catch (e) {
       const hint = e.status === 403 ? ' Deploy firestore.rules from apneyy-admin so verified listings are publicly readable.' : '';
       if (STRICT) {
@@ -373,6 +386,7 @@ async function main() {
   }
 
   write('catalog.json', { items: catalog });
+  write('features.json', { web: features });
   write('directory.json', { generatedAt, sample, entries });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });
   write('home.json', {

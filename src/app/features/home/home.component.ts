@@ -6,7 +6,7 @@ import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { RecentService } from '../../core/member/recent.service';
 import { HOME_TOUR, TourService } from '../../core/ui/tour.service';
-import { features } from '../../core/config/features';
+import { FeaturesService } from '../../core/ui/features.service';
 import { LANGUAGES } from '../../core/constants/languages.constant';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { SearchBoxComponent } from '../../shared/search-box.component';
@@ -44,7 +44,7 @@ const FAQ = [
       </div>
 
       <div class="apneyy-container pb-16 pt-14 text-center sm:pt-20 lg:pb-24">
-        @if (features.homeTagline) {
+        @if (features().homeTagline) {
           <p class="apneyy-eyebrow animate-fade-up">Apneyy · “our own”</p>
         }
         <h1 class="mx-auto mt-4 max-w-4xl animate-fade-up font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink [animation-delay:80ms] sm:text-6xl">
@@ -58,7 +58,7 @@ const FAQ = [
           <br class="hidden sm:block" />
           that feels like home.
         </h1>
-        @if (features.homeSubtitle) {
+        @if (features().homeSubtitle) {
           <p class="mx-auto mt-6 max-w-2xl animate-fade-up text-lg leading-relaxed text-ink-2 [animation-delay:160ms]">
             Restaurants, grocers, salons, wedding pros, temples and everyday services across the US. Checked by our team, free for everyone.
           </p>
@@ -74,7 +74,7 @@ const FAQ = [
         </div>
 
         @if (home(); as h) {
-          @if (features.homeStats && h.total > 0) {
+          @if (features().homeStats && h.total > 0) {
             <dl class="mx-auto mt-12 grid max-w-2xl animate-fade-up grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-white/70 py-4 backdrop-blur [animation-delay:400ms]">
               <div><dt class="text-xs font-medium text-ink-3 sm:text-sm">Businesses</dt><dd class="font-display text-2xl font-bold text-ink sm:text-3xl">{{ count(h.total) }}</dd></div>
               <div><dt class="text-xs font-medium text-ink-3 sm:text-sm">Cities</dt><dd class="font-display text-2xl font-bold text-ink sm:text-3xl">{{ count(h.cityCount) }}</dd></div>
@@ -154,7 +154,7 @@ const FAQ = [
       }
 
       <!-- Cities -->
-      @if (features.homeCities && h.cities.length) {
+      @if (features().homeCities && h.cities.length) {
         <section class="apneyy-container mt-20" aria-labelledby="city-h">
           <div class="flex items-end justify-between gap-4" appReveal>
             <div>
@@ -178,7 +178,7 @@ const FAQ = [
     }
 
     <!-- Languages -->
-    @if (features.homeLanguages) {
+    @if (features().homeLanguages) {
       <section class="mt-20 overflow-hidden bg-gradient-to-r from-brand to-brand-ink py-14 text-white" aria-labelledby="lang-h" data-tour="languages">
         <div class="apneyy-container">
           <div class="grid items-center gap-8 lg:grid-cols-[1fr_1.4fr]">
@@ -237,7 +237,7 @@ const FAQ = [
     </section>
 
     <!-- Business CTA -->
-    @if (features.homeBusinessCta) {
+    @if (features().homeBusinessCta) {
       <section class="apneyy-container mt-20">
         <div class="relative overflow-hidden rounded-[2rem] bg-ink p-8 text-white sm:p-12" appReveal>
           <div class="bg-motif absolute inset-0 opacity-20"></div>
@@ -255,7 +255,7 @@ const FAQ = [
     }
 
     <!-- FAQ -->
-    @if (features.homeFaq) {
+    @if (features().homeFaq) {
       <section class="apneyy-container mt-20 max-w-3xl" aria-labelledby="faq-h">
         <h2 id="faq-h" class="apneyy-h2 text-center" appReveal>Questions, answered</h2>
         <div class="mt-8 divide-y divide-line rounded-3xl border border-line bg-white">
@@ -288,7 +288,7 @@ export class HomeComponent implements OnDestroy {
   readonly languages = LANGUAGES.filter(l => l.code !== 'other' && l.code !== 'en');
   readonly businessUrl = environment.businessPortalUrl;
   readonly faq = FAQ;
-  readonly features = features;
+  readonly features = inject(FeaturesService).flags;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly floaters = [
@@ -361,7 +361,7 @@ export class HomeComponent implements OnDestroy {
           email: environment.supportEmail,
         },
         // FAQ rich results only while the FAQ is on the page (Google wants them to match).
-        ...(features.homeFaq
+        ...(this.features().homeFaq
           ? [
               {
                 '@context': 'https://schema.org',

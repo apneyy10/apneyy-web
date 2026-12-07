@@ -1,8 +1,10 @@
 /**
- * On/off switches for parts of the site. Set a flag to false to hide that part
- * without deleting it; set it back to true (and redeploy) to bring it back.
+ * Show/hide switches for parts of the site. Admins flip them on the support portal's
+ * "Site sections" page, which saves them in categories/siteFeatures (field `web`).
+ * The build snapshots that into /data/features.json and the browser re-reads it live,
+ * so a change shows on the next page load. These defaults apply to anything not saved.
  */
-export const features = {
+export const FEATURE_DEFAULTS = {
   /** Guided spotlight tour on home and search, plus the footer "Take the quick tour" link. */
   tour: false,
   /** Small 'Apneyy · “our own”' line above the home headline. */
@@ -20,3 +22,17 @@ export const features = {
   /** Home "Questions, answered" FAQ (and its FAQ rich-result data). */
   homeFaq: false,
 };
+
+export type Features = typeof FEATURE_DEFAULTS;
+
+/** Saved values (only booleans for known keys) over the defaults. */
+export function mergeFeatures(saved: unknown): Features {
+  const out = { ...FEATURE_DEFAULTS };
+  if (saved && typeof saved === 'object') {
+    for (const k of Object.keys(out) as (keyof Features)[]) {
+      const v = (saved as Record<string, unknown>)[k];
+      if (typeof v === 'boolean') out[k] = v;
+    }
+  }
+  return out;
+}

@@ -1,6 +1,6 @@
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { features } from '../config/features';
+import { FeaturesService } from './features.service';
 
 export interface TourStep {
   /** Matches an element's data-tour attribute. Omit for a centered card. */
@@ -44,25 +44,30 @@ export class TourService {
   readonly active = computed(() => this.index() >= 0 && this.index() < this.steps().length);
   readonly current = computed(() => (this.active() ? this.steps()[this.index()] : null));
 
-  readonly enabled = features.tour;
+  private readonly features = inject(FeaturesService);
+  readonly enabled = computed(() => this.features.flags().tour);
 
   start(steps: TourStep[]): void {
-    if (!this.browser || !this.enabled) return;
+    if (!this.browser || !this.enabled()) return;
     this.steps.set(steps.filter(s => !s.target || findTourTarget(s.target)));
     this.index.set(0);
   }
 
   startOnce(name: string, steps: TourStep[], delay = 900): void {
-    // Checked before the "seen" mark is saved, so visitors still get the tour once it is switched back on.
-    if (!this.browser || !this.enabled) return;
-    const key = `apneyy_tour_${name}`;
-    try {
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, '1');
-    } catch {
-      return;
-    }
-    setTimeout(() => this.start(steps), delay);
+    if (!this.browser) return;
+    setTimeout(() => {
+      // Checked after the delay (the live switch may have just loaded) and before the
+      // "seen" mark is saved, so visitors still get the tour once it is switched on.
+      if (!this.enabled()) return;
+      const key = `apneyy_tour_${name}`;
+      try {
+        if (localStorage.getItem(key)) return;
+        localStorage.setItem(key, '1');
+      } catch {
+        return;
+      }
+      this.start(steps);
+    }, delay);
   }
 
   next(): void {
