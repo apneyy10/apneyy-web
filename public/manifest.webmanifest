@@ -1,7 +1,7 @@
 {
   "name": "Apneyy",
   "short_name": "Apneyy",
-  "description": "Find desi restaurants, shops and services near you.",
+  "description": "Find restaurants, shops and services near you.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fbfaf7",

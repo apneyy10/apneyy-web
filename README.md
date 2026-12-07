@@ -1,6 +1,6 @@
 # Apneyy Web
 
-The public Apneyy website: discover desi businesses across the US.
+The public Apneyy website: discover local businesses across the US.
 Angular 18, prerendered to static HTML, on the shared Firebase project `apneyy-5cb5d`
 (same data as the business portal `apneyy-crm` and the admin portal `apneyy-admin`).
 

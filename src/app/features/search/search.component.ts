@@ -295,8 +295,8 @@ export class SearchComponent implements OnDestroy {
 
   readonly heading = computed(() => {
     const f = this.f();
-    const what = f.categories.length === 1 ? this.cats.label(f.categories[0]) : f.group ? this.cats.groups().find(g => g.id === f.group)?.label : f.q ? `“${f.q}”` : 'Desi businesses';
-    return f.where ? `${what} near ${f.where}` : f.q || f.categories.length || f.group ? `${what}` : 'Explore desi businesses';
+    const what = f.categories.length === 1 ? this.cats.label(f.categories[0]) : f.group ? this.cats.groups().find(g => g.id === f.group)?.label : f.q ? `“${f.q}”` : 'All businesses';
+    return f.where ? `${what} near ${f.where}` : f.q || f.categories.length || f.group ? `${what}` : 'Explore businesses';
   });
 
   readonly chips = computed(() => {
@@ -315,8 +315,8 @@ export class SearchComponent implements OnDestroy {
 
   constructor() {
     this.seo.set({
-      title: 'Explore desi businesses near you',
-      description: 'Search desi restaurants, grocers, salons, wedding vendors, temples and services across the US. Filter by language, Jain, halal, pure veg, price and open now.',
+      title: 'Explore businesses near you',
+      description: 'Search restaurants, grocers, salons, wedding vendors, temples and services across the US. Filter by language, Jain, halal, pure veg, price and open now.',
       path: '/search',
     });
 
