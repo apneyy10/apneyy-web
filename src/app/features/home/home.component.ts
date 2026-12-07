@@ -44,7 +44,9 @@ const FAQ = [
       </div>
 
       <div class="apneyy-container pb-16 pt-14 text-center sm:pt-20 lg:pb-24">
-        <p class="apneyy-eyebrow animate-fade-up">Apneyy · “our own”</p>
+        @if (features.homeTagline) {
+          <p class="apneyy-eyebrow animate-fade-up">Apneyy · “our own”</p>
+        }
         <h1 class="mx-auto mt-4 max-w-4xl animate-fade-up font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink [animation-delay:80ms] sm:text-6xl">
           Find
           <span class="relative inline-block min-w-[6ch] text-brand">
@@ -56,9 +58,11 @@ const FAQ = [
           <br class="hidden sm:block" />
           that feels like home.
         </h1>
-        <p class="mx-auto mt-6 max-w-2xl animate-fade-up text-lg leading-relaxed text-ink-2 [animation-delay:160ms]">
-          Desi restaurants, grocers, salons, wedding pros, temples and everyday services across the US. Checked by our team, free for everyone.
-        </p>
+        @if (features.homeSubtitle) {
+          <p class="mx-auto mt-6 max-w-2xl animate-fade-up text-lg leading-relaxed text-ink-2 [animation-delay:160ms]">
+            Desi restaurants, grocers, salons, wedding pros, temples and everyday services across the US. Checked by our team, free for everyone.
+          </p>
+        }
         <div class="relative z-30 mx-auto mt-9 max-w-3xl animate-fade-up text-left [animation-delay:240ms]" data-tour="search">
           <app-search-box />
         </div>
@@ -70,7 +74,7 @@ const FAQ = [
         </div>
 
         @if (home(); as h) {
-          @if (h.total > 0) {
+          @if (features.homeStats && h.total > 0) {
             <dl class="mx-auto mt-12 grid max-w-2xl animate-fade-up grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-white/70 py-4 backdrop-blur [animation-delay:400ms]">
               <div><dt class="text-xs font-medium text-ink-3 sm:text-sm">Businesses</dt><dd class="font-display text-2xl font-bold text-ink sm:text-3xl">{{ count(h.total) }}</dd></div>
               <div><dt class="text-xs font-medium text-ink-3 sm:text-sm">Cities</dt><dd class="font-display text-2xl font-bold text-ink sm:text-3xl">{{ count(h.cityCount) }}</dd></div>
@@ -233,36 +237,40 @@ const FAQ = [
     </section>
 
     <!-- Business CTA -->
-    <section class="apneyy-container mt-20">
-      <div class="relative overflow-hidden rounded-[2rem] bg-ink p-8 text-white sm:p-12" appReveal>
-        <div class="bg-motif absolute inset-0 opacity-20"></div>
-        <div class="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-saffron/30 blur-3xl"></div>
-        <div class="relative grid items-center gap-6 md:grid-cols-[1fr_auto]">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-[.16em] text-saffron">For business owners</p>
-            <h2 class="mt-2 font-display text-3xl font-bold sm:text-4xl">Your community is already looking for you.</h2>
-            <p class="mt-3 max-w-xl text-white/75">List your business on Apneyy for free. Add photos, hours and specialties, and get found by customers who want exactly what you offer.</p>
+    @if (features.homeBusinessCta) {
+      <section class="apneyy-container mt-20">
+        <div class="relative overflow-hidden rounded-[2rem] bg-ink p-8 text-white sm:p-12" appReveal>
+          <div class="bg-motif absolute inset-0 opacity-20"></div>
+          <div class="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-saffron/30 blur-3xl"></div>
+          <div class="relative grid items-center gap-6 md:grid-cols-[1fr_auto]">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-[.16em] text-saffron">For business owners</p>
+              <h2 class="mt-2 font-display text-3xl font-bold sm:text-4xl">Your community is already looking for you.</h2>
+              <p class="mt-3 max-w-xl text-white/75">List your business on Apneyy for free. Add photos, hours and specialties, and get found by customers who want exactly what you offer.</p>
+            </div>
+            <a [href]="businessUrl" class="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-6 py-3.5 font-semibold text-ink transition hover:scale-[1.03] hover:bg-saffron-light">List your business free →</a>
           </div>
-          <a [href]="businessUrl" class="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-6 py-3.5 font-semibold text-ink transition hover:scale-[1.03] hover:bg-saffron-light">List your business free →</a>
         </div>
-      </div>
-    </section>
+      </section>
+    }
 
     <!-- FAQ -->
-    <section class="apneyy-container mt-20 max-w-3xl" aria-labelledby="faq-h">
-      <h2 id="faq-h" class="apneyy-h2 text-center" appReveal>Questions, answered</h2>
-      <div class="mt-8 divide-y divide-line rounded-3xl border border-line bg-white">
-        @for (f of faq; track f.q) {
-          <details class="group px-6 py-4 [&_summary::-webkit-details-marker]:hidden">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-ink">
-              {{ f.q }}
-              <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sunk transition duration-300 group-open:rotate-45 group-open:bg-brand group-open:text-white" aria-hidden="true">+</span>
-            </summary>
-            <p class="mt-3 animate-fade-in text-sm leading-relaxed text-ink-2">{{ f.a }}</p>
-          </details>
-        }
-      </div>
-    </section>
+    @if (features.homeFaq) {
+      <section class="apneyy-container mt-20 max-w-3xl" aria-labelledby="faq-h">
+        <h2 id="faq-h" class="apneyy-h2 text-center" appReveal>Questions, answered</h2>
+        <div class="mt-8 divide-y divide-line rounded-3xl border border-line bg-white">
+          @for (f of faq; track f.q) {
+            <details class="group px-6 py-4 [&_summary::-webkit-details-marker]:hidden">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-ink">
+                {{ f.q }}
+                <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sunk transition duration-300 group-open:rotate-45 group-open:bg-brand group-open:text-white" aria-hidden="true">+</span>
+              </summary>
+              <p class="mt-3 animate-fade-in text-sm leading-relaxed text-ink-2">{{ f.a }}</p>
+            </details>
+          }
+        </div>
+      </section>
+    }
   `,
 })
 export class HomeComponent implements OnDestroy {
@@ -352,11 +360,16 @@ export class HomeComponent implements OnDestroy {
           logo: this.seo.siteUrl + '/icon-512.png',
           email: environment.supportEmail,
         },
-        {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          mainEntity: FAQ.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
-        },
+        // FAQ rich results only while the FAQ is on the page (Google wants them to match).
+        ...(features.homeFaq
+          ? [
+              {
+                '@context': 'https://schema.org',
+                '@type': 'FAQPage',
+                mainEntity: FAQ.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+              },
+            ]
+          : []),
       ],
     });
 

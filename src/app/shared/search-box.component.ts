@@ -5,11 +5,13 @@ import { CategoryService } from '../core/data/category.service';
 import { DataService } from '../core/data/data.service';
 import { CitySummary, DirectoryEntry } from '../core/models/directory.model';
 import { fold } from '../core/util/text.util';
+import { LocationService } from '../core/ui/location.service';
+import { ToastService } from '../core/ui/toast.service';
 import { IconComponent } from './icon.component';
 import { PhotoComponent } from './photo.component';
 
 interface Suggestion {
-  kind: 'category' | 'business' | 'city';
+  kind: 'category' | 'business' | 'city' | 'location';
   label: string;
   sub: string;
   icon: string;
@@ -57,6 +59,10 @@ interface Suggestion {
         <span class="sr-only">Where?</span>
         <input [ngModel]="where()" (ngModelChange)="where.set($event)" name="where" (focus)="focus('where')" (input)="open.set(true); active.set(-1)" (keydown)="key($event)" placeholder="City, state or ZIP" autocomplete="off"
           class="w-full bg-transparent py-2 text-[15px] text-ink placeholder-ink-4 outline-none" />
+        <button type="button" (click)="nearMe()" [disabled]="geo.locating()" title="Use my current location" aria-label="Use my current location"
+          class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg text-brand transition hover:bg-brand-light disabled:opacity-50" [class.animate-pulse]="geo.locating()">
+          <app-icon name="navigation" />
+        </button>
       </label>
       <button type="submit" class="apneyy-btn-primary shrink-0 !rounded-2xl" [class.!px-7]="size() === 'lg'" [class.!py-3.5]="size() === 'lg'">
         <span>Search</span>
@@ -97,6 +103,8 @@ export class SearchBoxComponent {
   private readonly cats = inject(CategoryService);
   private readonly data = inject(DataService);
   private readonly host = inject(ElementRef<HTMLElement>);
+  readonly geo = inject(LocationService);
+  private readonly toast = inject(ToastService);
 
   readonly q = signal('');
   readonly where = signal('');
@@ -116,6 +124,7 @@ export class SearchBoxComponent {
     const out: Suggestion[] = [];
     if (this.field() === 'where') {
       const w = fold(this.where()).trim();
+      if (!w) out.push({ kind: 'location', label: 'Use my current location', sub: 'Show places nearest to you', icon: 'navigation', run: () => this.nearMe() });
       for (const c of this.cities()) {
         if (w && !fold(`${c.city}, ${c.state}`).includes(w) && !c.state.toLowerCase().startsWith(w)) continue;
         out.push({ kind: 'city', label: `${c.city}, ${c.state}`, sub: `${c.count} ${c.count === 1 ? 'business' : 'businesses'}`, icon: 'map-pin', run: () => this.pickWhere(`${c.city}, ${c.state}`) });
@@ -188,6 +197,20 @@ export class SearchBoxComponent {
     if (this.q().trim()) queryParams['q'] = this.q().trim();
     if (this.where().trim()) queryParams['where'] = this.where().trim();
     void this.router.navigate(['/search'], { queryParams });
+  }
+
+  /** Asks the browser for the shopper's location, then opens results sorted nearest first. */
+  nearMe(): void {
+    this.open.set(false);
+    void this.geo.locate().then(p => {
+      if (!p) {
+        this.toast.show('We couldn’t get your location. Check location permission, or type a city or ZIP.', 'error');
+        return;
+      }
+      const queryParams: Record<string, string> = { sort: 'distance' };
+      if (this.q().trim()) queryParams['q'] = this.q().trim();
+      void this.router.navigate(['/search'], { queryParams });
+    });
   }
 
   private pickWhere(w: string): void {
