@@ -81,11 +81,11 @@ export const CATEGORIES: readonly CategoryOption[] = [
 
 /** Why a business is on Apneyy (stored in `indianConnection`). */
 export const CONNECTIONS: readonly Option[] = [
-  { id: 'owned', label: 'South Asian-owned', icon: 'heart' },
-  { id: 'food_products', label: 'South Asian food or products', icon: 'utensils' },
-  { id: 'language', label: 'Speaks South Asian languages', icon: 'languages' },
-  { id: 'culture', label: 'South Asian culture and vibe', icon: 'sparkles' },
-  { id: 'community', label: 'Serves the South Asian community', icon: 'handshake' },
+  { id: 'owned', label: 'Desi-owned', icon: 'heart' },
+  { id: 'food_products', label: 'Desi food or products', icon: 'utensils' },
+  { id: 'language', label: 'Speaks desi languages', icon: 'languages' },
+  { id: 'culture', label: 'Desi culture and vibe', icon: 'sparkles' },
+  { id: 'community', label: 'Serves the desi community', icon: 'handshake' },
 ] as const;
 
 export const CUISINES: readonly Option[] = [

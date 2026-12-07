@@ -6,6 +6,7 @@ import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { RecentService } from '../../core/member/recent.service';
 import { HOME_TOUR, TourService } from '../../core/ui/tour.service';
+import { features } from '../../core/config/features';
 import { LANGUAGES } from '../../core/constants/languages.constant';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { SearchBoxComponent } from '../../shared/search-box.component';
@@ -18,8 +19,8 @@ import { PhotoComponent } from '../../shared/photo.component';
 const ROTATING = ['biryani', 'a mehndi artist', 'a gurdwara', 'fresh paneer', 'a Bollywood DJ', 'masala chai', 'a saree shop', 'a pandit ji'];
 
 const FAQ = [
-  { q: 'What is Apneyy?', a: 'Apneyy (“our own”) is a free directory of businesses across the US with a South Asian connection: restaurants, grocers, salons, wedding pros, temples, gurdwaras, services and more.' },
-  { q: 'Which businesses can be listed?', a: 'Any US business that is South Asian-owned, sells South Asian food or products, speaks South Asian languages, or serves the community. Every listing is checked by our team before it goes live.' },
+  { q: 'What is Apneyy?', a: 'Apneyy (“our own”) is a free directory of businesses across the US with a desi connection: restaurants, grocers, salons, wedding pros, temples, gurdwaras, services and more.' },
+  { q: 'Which businesses can be listed?', a: 'Any US business that is desi-owned, sells desi food or products, speaks desi languages, or serves the community. Every listing is checked by our team before it goes live.' },
   { q: 'Is Apneyy free?', a: 'Yes. Searching is free for everyone, and businesses can list themselves for free.' },
   { q: 'How do I find places that speak my language?', a: 'Use the language filter on the search page, or tap a language on the home page, to find businesses where staff speak Hindi, Punjabi, Urdu, Bengali, Gujarati, Tamil, Telugu, Nepali and more.' },
   { q: 'I own a business. How do I get listed?', a: 'Create a free business account, add your details and photos, and our team will review it, usually within two business days.' },
@@ -56,7 +57,7 @@ const FAQ = [
           that feels like home.
         </h1>
         <p class="mx-auto mt-6 max-w-2xl animate-fade-up text-lg leading-relaxed text-ink-2 [animation-delay:160ms]">
-          South Asian restaurants, grocers, salons, wedding pros, temples and everyday services across the US. Checked by our team, free for everyone.
+          Desi restaurants, grocers, salons, wedding pros, temples and everyday services across the US. Checked by our team, free for everyone.
         </p>
         <div class="relative z-30 mx-auto mt-9 max-w-3xl animate-fade-up text-left [animation-delay:240ms]" data-tour="search">
           <app-search-box />
@@ -149,7 +150,7 @@ const FAQ = [
       }
 
       <!-- Cities -->
-      @if (h.cities.length) {
+      @if (features.homeCities && h.cities.length) {
         <section class="apneyy-container mt-20" aria-labelledby="city-h">
           <div class="flex items-end justify-between gap-4" appReveal>
             <div>
@@ -173,26 +174,28 @@ const FAQ = [
     }
 
     <!-- Languages -->
-    <section class="mt-20 overflow-hidden bg-gradient-to-r from-brand to-brand-ink py-14 text-white" aria-labelledby="lang-h" data-tour="languages">
-      <div class="apneyy-container">
-        <div class="grid items-center gap-8 lg:grid-cols-[1fr_1.4fr]">
-          <div appReveal>
-            <p class="text-xs font-bold uppercase tracking-[.16em] text-saffron">Speak your language</p>
-            <h2 id="lang-h" class="mt-2 font-display text-3xl font-bold sm:text-4xl">Aap ki zubaan, aap ke log.</h2>
-            <p class="mt-3 max-w-md text-white/80">Find places where the staff speak your language, from Hindi and Punjabi to Bengali, Tamil, Urdu, Nepali and Sinhala.</p>
-          </div>
-          <div class="flex flex-wrap gap-2.5">
-            @for (l of languages; track l.code; let i = $index) {
-              <a [routerLink]="'/search'" [queryParams]="{ lang: l.name }" [appReveal]="i % 6"
-                class="group rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:text-brand">
-                <span class="block font-display text-lg font-bold leading-tight">{{ l.nativeName }}</span>
-                <span class="block text-xs text-white/70 group-hover:text-brand/70">{{ l.name }}{{ langCount(l.name) }}</span>
-              </a>
-            }
+    @if (features.homeLanguages) {
+      <section class="mt-20 overflow-hidden bg-gradient-to-r from-brand to-brand-ink py-14 text-white" aria-labelledby="lang-h" data-tour="languages">
+        <div class="apneyy-container">
+          <div class="grid items-center gap-8 lg:grid-cols-[1fr_1.4fr]">
+            <div appReveal>
+              <p class="text-xs font-bold uppercase tracking-[.16em] text-saffron">Speak your language</p>
+              <h2 id="lang-h" class="mt-2 font-display text-3xl font-bold sm:text-4xl">Aap ki zubaan, aap ke log.</h2>
+              <p class="mt-3 max-w-md text-white/80">Find places where the staff speak your language, from Hindi and Punjabi to Bengali, Tamil, Urdu, Nepali and Sinhala.</p>
+            </div>
+            <div class="flex flex-wrap gap-2.5">
+              @for (l of languages; track l.code; let i = $index) {
+                <a [routerLink]="'/search'" [queryParams]="{ lang: l.name }" [appReveal]="i % 6"
+                  class="group rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur transition hover:-translate-y-0.5 hover:bg-white hover:text-brand">
+                  <span class="block font-display text-lg font-bold leading-tight">{{ l.nativeName }}</span>
+                  <span class="block text-xs text-white/70 group-hover:text-brand/70">{{ l.name }}{{ langCount(l.name) }}</span>
+                </a>
+              }
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    }
 
     <!-- Dietary -->
     <section class="apneyy-container mt-20" aria-labelledby="diet-h">
@@ -277,6 +280,7 @@ export class HomeComponent implements OnDestroy {
   readonly languages = LANGUAGES.filter(l => l.code !== 'other' && l.code !== 'en');
   readonly businessUrl = environment.businessPortalUrl;
   readonly faq = FAQ;
+  readonly features = features;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly floaters = [
@@ -324,9 +328,9 @@ export class HomeComponent implements OnDestroy {
 
   constructor() {
     this.seo.set({
-      title: 'Apneyy · South Asian restaurants, shops & services near you',
+      title: 'Apneyy · Desi restaurants, shops & services near you',
       description:
-        'Discover South Asian restaurants, grocery stores, salons, wedding vendors, temples, gurdwaras and services across the US. Verified listings, searchable by language, diet and city.',
+        'Discover desi restaurants, grocery stores, salons, wedding vendors, temples, gurdwaras and services across the US. Verified listings, searchable by language, diet and city.',
       path: '/',
       jsonLd: [
         {

@@ -1,5 +1,6 @@
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { features } from '../config/features';
 
 export interface TourStep {
   /** Matches an element's data-tour attribute. Omit for a centered card. */
@@ -9,7 +10,7 @@ export interface TourStep {
 }
 
 export const HOME_TOUR: TourStep[] = [
-  { title: 'Welcome to Apneyy', body: 'Find South Asian restaurants, grocers, salons, temples and more near you. Here’s a 20-second look around.' },
+  { title: 'Welcome to Apneyy', body: 'Find desi restaurants, grocers, salons, temples and more near you. Here’s a 20-second look around.' },
   { target: 'search', title: 'Search anything', body: 'Type a craving or a need, like “dosa”, “mehndi” or “gurdwara”, and a city or ZIP. Results show up as you type.' },
   { target: 'categories', title: 'Browse by category', body: 'Swipe through categories, or tap one to see every business of that kind.' },
   { target: 'languages', title: 'Speak your language', body: 'Find places where staff speak Hindi, Punjabi, Urdu, Bengali, Tamil, Nepali and more.' },
@@ -43,14 +44,17 @@ export class TourService {
   readonly active = computed(() => this.index() >= 0 && this.index() < this.steps().length);
   readonly current = computed(() => (this.active() ? this.steps()[this.index()] : null));
 
+  readonly enabled = features.tour;
+
   start(steps: TourStep[]): void {
-    if (!this.browser) return;
+    if (!this.browser || !this.enabled) return;
     this.steps.set(steps.filter(s => !s.target || findTourTarget(s.target)));
     this.index.set(0);
   }
 
   startOnce(name: string, steps: TourStep[], delay = 900): void {
-    if (!this.browser) return;
+    // Checked before the "seen" mark is saved, so visitors still get the tour once it is switched back on.
+    if (!this.browser || !this.enabled) return;
     const key = `apneyy_tour_${name}`;
     try {
       if (localStorage.getItem(key)) return;

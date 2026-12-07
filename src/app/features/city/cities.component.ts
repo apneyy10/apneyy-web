@@ -61,7 +61,7 @@ export class CitiesComponent {
   constructor() {
     inject(SeoService).set({
       title: 'Cities',
-      description: 'Find South Asian restaurants, shops and services by city across the US on Apneyy.',
+      description: 'Find desi restaurants, shops and services by city across the US on Apneyy.',
       path: '/cities',
     });
   }

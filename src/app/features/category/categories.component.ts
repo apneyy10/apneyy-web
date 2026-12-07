@@ -51,7 +51,7 @@ export class CategoriesComponent {
   constructor() {
     inject(SeoService).set({
       title: 'All categories',
-      description: 'Browse every kind of South Asian business on Apneyy: restaurants, sweets, grocery, clothing, jewelry, salons, mehndi, wedding vendors, temples, gurdwaras and services.',
+      description: 'Browse every kind of desi business on Apneyy: restaurants, sweets, grocery, clothing, jewelry, salons, mehndi, wedding vendors, temples, gurdwaras and services.',
       path: '/categories',
     });
   }

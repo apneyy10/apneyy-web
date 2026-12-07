@@ -29,7 +29,7 @@ const PAGE = 24;
         <div class="mt-3 flex items-center gap-4">
           <span class="grid h-16 w-16 shrink-0 animate-scale-in place-items-center rounded-2xl bg-white text-3xl text-brand shadow-card"><app-icon [name]="icon()" /></span>
           <div>
-            <h1 class="animate-fade-up font-display text-3xl font-bold tracking-tight sm:text-4xl">South Asian {{ label().toLowerCase() }} in the US</h1>
+            <h1 class="animate-fade-up font-display text-3xl font-bold tracking-tight sm:text-4xl">Desi {{ label().toLowerCase() }} in the US</h1>
             <p class="mt-1 text-ink-2">{{ count() }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy, checked by our team.</p>
           </div>
         </div>
@@ -112,8 +112,8 @@ export class CategoryComponent {
     const n = d?.entries.length ?? 0;
     const top = (d?.cities ?? []).slice(0, 3).map(c => c.city).join(', ');
     this.seo.set({
-      title: `South Asian ${label} near you`,
-      description: `Find ${n ? n + ' ' : ''}South Asian ${label.toLowerCase()} across the US${top ? ', including ' + top : ''}. Hours, phone numbers, directions and reviews on Apneyy.`,
+      title: `Desi ${label} near you`,
+      description: `Find ${n ? n + ' ' : ''}desi ${label.toLowerCase()} across the US${top ? ', including ' + top : ''}. Hours, phone numbers, directions and reviews on Apneyy.`,
       path: `/category/${id}`,
       noindex: !!d && n === 0,
       jsonLd: [
@@ -122,7 +122,7 @@ export class CategoryComponent {
           ? [{
               '@context': 'https://schema.org',
               '@type': 'ItemList',
-              name: `South Asian ${label}`,
+              name: `Desi ${label}`,
               itemListElement: d.entries.slice(0, 30).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.absolute(`/business/${e.slug}`), name: e.name })),
             }]
           : []),

@@ -22,7 +22,7 @@ import { IconComponent } from '../../shared/icon.component';
       <div class="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand/50 blur-3xl"></div>
       <div class="apneyy-container relative py-14">
         <nav class="text-xs text-white/60" aria-label="Breadcrumb"><a routerLink="/" class="hover:text-white">Home</a> / <a routerLink="/cities" class="hover:text-white">Cities</a> / {{ title() }}</nav>
-        <h1 class="mt-3 animate-fade-up font-display text-4xl font-bold tracking-tight sm:text-5xl">South Asian businesses in {{ title() }}</h1>
+        <h1 class="mt-3 animate-fade-up font-display text-4xl font-bold tracking-tight sm:text-5xl">Desi businesses in {{ title() }}</h1>
         <p class="mt-3 text-white/75">{{ data()?.entries?.length ?? 0 }} places in {{ title() }}, {{ fullState() }}: food, shopping, services and community.</p>
       </div>
     </section>
@@ -86,8 +86,8 @@ export class CityComponent {
       .map(([id]) => this.catSvc.label(id).toLowerCase())
       .join(', ');
     this.seo.set({
-      title: `South Asian businesses in ${city}, ${state}`,
-      description: `${d?.entries.length ?? 0} South Asian businesses in ${city}, ${stateName(state)}${top ? ': ' + top + ' and more' : ''}. Hours, directions and reviews on Apneyy.`,
+      title: `Desi businesses in ${city}, ${state}`,
+      description: `${d?.entries.length ?? 0} desi businesses in ${city}, ${stateName(state)}${top ? ': ' + top + ' and more' : ''}. Hours, directions and reviews on Apneyy.`,
       path: `/city/${state.toLowerCase()}/${this.route.snapshot.paramMap.get('city')}`,
       noindex: !d || !d.entries.length,
       jsonLd: this.seo.breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Cities', path: '/cities' }, { name: `${city}, ${state}`, path: `/city/${d?.key ?? ''}` }]),
