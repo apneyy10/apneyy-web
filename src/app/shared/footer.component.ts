@@ -17,7 +17,7 @@ import { IconComponent } from './icon.component';
       <div class="apneyy-container grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <app-logo [inverse]="true" />
-          <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/70">Apneyy means “our own”. Find desi restaurants, shops, services and community spaces across the US, all in one place.</p>
+          <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/70">Apneyy means “our own”. Find restaurants, shops, services and community spaces across the US, all in one place.</p>
           <a [href]="businessUrl" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">
             Own a business? List it free →
           </a>

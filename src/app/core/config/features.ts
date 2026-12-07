@@ -7,7 +7,7 @@ export const features = {
   tour: false,
   /** Small 'Apneyy · “our own”' line above the home headline. */
   homeTagline: false,
-  /** Line under the home headline ("Desi restaurants, grocers, salons… free for everyone."). */
+  /** Line under the home headline ("Restaurants, grocers, salons… free for everyone."). */
   homeSubtitle: false,
   /** Home hero stats strip (Businesses / Cities / Languages counts). */
   homeStats: false,
