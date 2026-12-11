@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, HostListener, input, model, output } from '@angular/core';
 import { IconComponent } from '../../shared/icon.component';
+import { photoSrcset } from '../../core/util/entry.util';
 
 /** Full-screen photo viewer with arrow keys and swipe. */
 @Component({
@@ -26,7 +27,7 @@ import { IconComponent } from '../../shared/icon.component';
       <div class="flex justify-center gap-2 overflow-x-auto p-4">
         @for (p of photos(); track p; let i = $index) {
           <button type="button" (click)="index.set(i)" class="h-14 w-20 shrink-0 overflow-hidden rounded-lg ring-2 transition" [class]="i === index() ? 'ring-saffron' : 'ring-transparent opacity-60 hover:opacity-100'" [attr.aria-label]="'Photo ' + (i + 1)">
-            <img [src]="p" alt="" class="h-full w-full object-cover" loading="lazy" />
+            <img [src]="p" [attr.srcset]="srcset(p)" sizes="80px" alt="" class="h-full w-full object-cover" loading="lazy" />
           </button>
         }
       </div>
@@ -35,6 +36,7 @@ import { IconComponent } from '../../shared/icon.component';
 })
 export class LightboxComponent {
   readonly photos = input.required<string[]>();
+  readonly srcset = photoSrcset;
   readonly name = input('');
   readonly index = model(0);
   readonly closed = output<void>();
