@@ -1,3 +1,4 @@
+import { FeaturesService } from '../../core/ui/features.service';
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
@@ -220,6 +221,7 @@ function toParams(f: SearchFilters): Params {
         </div>
       </fieldset>
 
+      @if (features().listingPrice) {
       <fieldset>
         <legend class="mb-2.5 text-sm font-bold text-ink">Price</legend>
         <div class="flex gap-1.5">
@@ -228,6 +230,7 @@ function toParams(f: SearchFilters): Params {
           }
         </div>
       </fieldset>
+      }
 
       <fieldset>
         <legend class="mb-2.5 text-sm font-bold text-ink">Services</legend>
@@ -255,6 +258,7 @@ export class SearchComponent implements OnDestroy {
   readonly languages = LANGUAGES.filter(l => l.code !== 'other');
   readonly dietary = DIETARY;
   readonly prices = PRICE_RANGES;
+  readonly features = inject(FeaturesService).flags;
   readonly services = SERVICES.filter(s => !s.foodOnly || ['dine_in', 'takeout', 'catering', 'buffet'].includes(s.id));
 
   readonly f = signal<SearchFilters>(fromParams(this.route.snapshot.queryParams));

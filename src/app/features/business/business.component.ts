@@ -1,3 +1,4 @@
+import { FeaturesService } from '../../core/ui/features.service';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -156,7 +157,7 @@ const LANGUAGE_CODES: Record<string, string> = {
               </section>
             }
 
-            @if (b.connections.length) {
+            @if (features().businessConnections && b.connections.length) {
               <section appReveal>
                 <h2 class="font-display text-2xl font-bold">Why it’s on Apneyy</h2>
                 <ul class="mt-4 grid gap-2 sm:grid-cols-2">
@@ -190,7 +191,7 @@ const LANGUAGE_CODES: Record<string, string> = {
               </section>
             }
 
-            @if (orderLinks().length) {
+            @if (features().businessOrderOnline && orderLinks().length) {
               <section appReveal>
                 <h2 class="font-display text-2xl font-bold">Order online</h2>
                 <div class="mt-4 flex flex-wrap gap-2">
@@ -328,6 +329,7 @@ export class BusinessComponent {
   private readonly toast = inject(ToastService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  readonly features = inject(FeaturesService).flags;
   readonly businessUrl = environment.businessPortalUrl;
 
   readonly lightbox = signal<number | null>(null);

@@ -7,6 +7,7 @@ import { LogoComponent } from './logo.component';
 import { SearchBoxComponent } from './search-box.component';
 import { AuthService } from '../core/auth/auth.service';
 import { SavedService } from '../core/member/saved.service';
+import { FeaturesService } from '../core/ui/features.service';
 import { environment } from '../../environments/environment';
 
 @Component({
@@ -27,14 +28,15 @@ import { environment } from '../../environments/environment';
         }
 
         <div class="ml-auto hidden items-center gap-1 md:flex">
-          <a routerLink="/search" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Explore</a>
+          <a routerLink="/search" class="apneyy-btn-ghost" [class.!text-brand]="onSearch() && !onEvents()">Explore</a>
           <a routerLink="/categories" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Categories</a>
-          <a routerLink="/cities" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Cities</a>
+          @if (features().navCities) { <a routerLink="/cities" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Cities</a> }
+          <a routerLink="/search" [queryParams]="{ group: 'events' }" class="apneyy-btn-ghost" [class.!text-brand]="onEvents()">Events</a>
           <a [href]="businessUrl" class="apneyy-btn-ghost">For business</a>
         </div>
 
         <div class="ml-auto flex items-center gap-1.5 md:ml-2">
-          <a routerLink="/saved" class="relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-sunk" aria-label="Saved businesses">
+          <a [routerLink]="auth.signedIn() ? '/profile' : '/saved'" [fragment]="auth.signedIn() ? 'saved' : undefined" class="relative grid h-10 w-10 place-items-center rounded-full transition hover:bg-sunk" aria-label="Saved businesses">
             <svg class="h-[22px] w-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" /></svg>
             @if (savedCount() > 0) {
               <span class="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 animate-scale-in place-items-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{{ savedCount() }}</span>
@@ -47,10 +49,8 @@ import { environment } from '../../environments/environment';
                 <span class="hidden text-sm font-semibold sm:inline">{{ auth.firstName() }}</span>
               </button>
               @if (menu()) {
-                <div role="menu" class="absolute right-0 top-12 w-56 animate-scale-in overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-2xl">
-                  <p class="truncate px-3 py-2 text-xs text-ink-3">{{ auth.user()?.email }}</p>
-                  <a role="menuitem" routerLink="/saved" (click)="menu.set(false)" class="block rounded-xl px-3 py-2 text-sm font-medium hover:bg-sunk">Saved businesses</a>
-                  <a role="menuitem" routerLink="/account" (click)="menu.set(false)" class="block rounded-xl px-3 py-2 text-sm font-medium hover:bg-sunk">Account</a>
+                <div role="menu" class="absolute right-0 top-12 w-48 animate-scale-in overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-2xl">
+                  <a role="menuitem" routerLink="/profile" (click)="menu.set(false)" class="block rounded-xl px-3 py-2 text-sm font-medium hover:bg-sunk">My profile</a>
                   <button role="menuitem" type="button" (click)="signOut()" class="block w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-brand hover:bg-brand-light">Sign out</button>
                 </div>
               }
@@ -73,7 +73,8 @@ import { environment } from '../../environments/environment';
             }
             <a routerLink="/search" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Explore</a>
             <a routerLink="/categories" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Categories</a>
-            <a routerLink="/cities" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Cities</a>
+            @if (features().navCities) { <a routerLink="/cities" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Cities</a> }
+            <a routerLink="/search" [queryParams]="{ group: 'events' }" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Events</a>
             <a [href]="businessUrl" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">List your business</a>
           </div>
         </div>
@@ -93,6 +94,9 @@ export class NavbarComponent {
   readonly scrolled = signal(false);
   readonly url = signal(this.router.url);
   readonly onHome = computed(() => this.url().split('?')[0] === '/');
+  readonly onSearch = computed(() => this.url().split('?')[0] === '/search');
+  readonly onEvents = computed(() => this.onSearch() && /[?&]group=events(&|$)/.test(this.url()));
+  readonly features = inject(FeaturesService).flags;
   readonly solid = computed(() => this.scrolled() || !this.onHome() || this.mobile());
   readonly savedCount = computed(() => (this.browser ? this.saved.count() : 0));
   readonly initial = computed(() => (this.auth.firstName()[0] || 'A').toUpperCase());

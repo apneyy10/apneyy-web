@@ -21,6 +21,14 @@ export const FEATURE_DEFAULTS = {
   homeBusinessCta: false,
   /** Home "Questions, answered" FAQ (and its FAQ rich-result data). */
   homeFaq: false,
+  /** Business page "Why it’s on Apneyy" (community connection chips). */
+  businessConnections: false,
+  /** Business page "Order online" (delivery app links). */
+  businessOrderOnline: false,
+  /** Price ($–$$$$) on listing cards and the Price filter on Explore. */
+  listingPrice: false,
+  /** "Cities" link in the top nav and mobile menu. The /cities pages stay up. */
+  navCities: false,
 };
 
 export type Features = typeof FEATURE_DEFAULTS;

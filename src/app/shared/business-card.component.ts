@@ -7,6 +7,7 @@ import { DIETARY, labelFor } from '../core/constants/listing-options.constant';
 import { CoverComponent } from './cover.component';
 import { SaveButtonComponent } from './save-button.component';
 import { IconComponent } from './icon.component';
+import { FeaturesService } from '../core/ui/features.service';
 
 @Component({
   selector: 'app-business-card',
@@ -40,7 +41,7 @@ import { IconComponent } from './icon.component';
         <div>
           <div class="flex items-start justify-between gap-3">
             <h3 class="font-display text-lg font-bold leading-snug text-ink transition group-hover:text-brand">{{ e().name }}</h3>
-            @if (e().priceRange) {
+            @if (features().listingPrice && e().priceRange) {
               <span class="mt-0.5 shrink-0 text-sm font-semibold text-ink-3" [attr.aria-label]="'Price ' + e().priceRange">{{ e().priceRange }}</span>
             }
           </div>
@@ -70,6 +71,7 @@ import { IconComponent } from './icon.component';
   `,
 })
 export class BusinessCardComponent {
+  readonly features = inject(FeaturesService).flags;
   readonly e = input.required<DirectoryEntry>({ alias: 'entry' });
   readonly miles = input<number | null>(null);
   readonly compact = input(false);
