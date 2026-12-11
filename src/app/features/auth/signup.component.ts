@@ -35,7 +35,7 @@ import { safeNext } from './login.component';
           <span class="mt-1 block text-xs text-ink-3">{{ strengthText() }}</span>
         </label>
         <label class="flex items-start gap-2.5 text-sm text-ink-2">
-          <input type="checkbox" class="mt-0.5 h-4 w-4 accent-[#a3242f]" [(ngModel)]="agree" name="agree" />
+          <input type="checkbox" class="mt-0.5 h-4 w-4 accent-[#e00000]" [(ngModel)]="agree" name="agree" />
           <span>I agree to the <a routerLink="/terms" class="font-semibold text-brand underline" target="_blank">Terms</a> and <a routerLink="/privacy" class="font-semibold text-brand underline" target="_blank">Privacy Policy</a>.</span>
         </label>
         @if (error()) { <p class="animate-fade-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ error() }}</p> }

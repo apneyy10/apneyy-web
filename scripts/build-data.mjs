@@ -97,6 +97,61 @@ async function fetchVerifiedBusinesses() {
   return all;
 }
 
+/**
+ * Approved community events that haven't ended. The Events page also listens
+ * live, so this snapshot only gives it a fast, prerendered first view.
+ * Never fails the build (before the events rules are deployed this is a 403).
+ */
+async function fetchEvents() {
+  try {
+    const rows = await fetchJson(`${BASE}:runQuery?key=${API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'events' }],
+          where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'verified' } } },
+          limit: 500,
+        },
+      }),
+    });
+    const now = Date.now();
+    const s = v => (typeof v === 'string' ? v : '');
+    const n = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    return rows
+      .filter(r => r.document)
+      .map(r => ({ id: r.document.name.split('/').pop(), ...decodeFields(r.document.fields || {}) }))
+      .filter(e => e.startAt && e.endAt && Date.parse(e.endAt) >= now)
+      .map(e => {
+        const v = e.venue || {};
+        const o = e.organizer || {};
+        return {
+          id: e.id,
+          title: s(e.title),
+          description: s(e.description),
+          category: s(e.category) || 'other',
+          startAt: e.startAt,
+          endAt: e.endAt,
+          timezone: s(e.timezone) || 'America/New_York',
+          venue: { name: s(v.name), line1: s(v.line1), city: s(v.city), state: s(v.state), postalCode: s(v.postalCode), lat: n(v.lat), lng: n(v.lng) },
+          photo: s(e.photo),
+          organizer: { name: s(o.name), phone: s(o.phone), email: s(o.email), website: s(o.website) },
+          price: s(e.price),
+          ticketUrl: s(e.ticketUrl),
+          status: 'verified',
+          statusNote: '',
+          source: e.source === 'staff' ? 'staff' : 'member',
+          submittedBy: '',
+          submitterName: '',
+        };
+      })
+      .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  } catch (e) {
+    console.warn(`[data] events not read (${e.message}); the Events page will load them live.`);
+    return [];
+  }
+}
+
 /** Show/hide switches the admin portal saves in categories/siteFeatures. */
 async function fetchFeatures() {
   try {
@@ -382,6 +437,7 @@ async function main() {
   let raw = [];
   let catalog = null;
   let features = null;
+  let events = [];
   let source = 'firestore';
   let published = null;
 
@@ -394,7 +450,7 @@ async function main() {
     source = 'file';
   } else {
     try {
-      [raw, catalog, features] = await Promise.all([fetchVerifiedBusinesses(), fetchCatalog(), fetchFeatures()]);
+      [raw, catalog, features, events] = await Promise.all([fetchVerifiedBusinesses(), fetchCatalog(), fetchFeatures(), fetchEvents()]);
     } catch (e) {
       const hint = e.status === 403 ? ' Deploy firestore.rules from apneyy-admin so verified listings are publicly readable.' : '';
       console.warn(`[data] Could not read businesses: ${e.message.replace(/\.+$/, "")}.${hint}`);
@@ -461,6 +517,7 @@ async function main() {
   // Only read by the next build, as its fallback when Firestore can't be read.
   if (!sample) write('snapshot.json', { generatedAt, sample, businesses, catalog, features });
   write('features.json', { web: features });
+  write('events.json', { generatedAt, events });
   write('directory.json', { generatedAt, sample, entries: compactAll(entries) });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });
   write('home.json', {
@@ -506,6 +563,7 @@ async function main() {
     ...businesses.map(b => `/business/${b.slug}`),
     ...Object.keys(categoryCounts).map(id => `/category/${id}`),
     ...cities.map(c => `/city/${c.key}`),
+    ...events.map(e => `/events/${e.id}`),
   ];
   writeFileSync(join(ROOT, 'prerender-routes.txt'), routes.join('\n') + '\n');
 
@@ -516,11 +574,13 @@ async function main() {
     { loc: '/search', priority: '0.8', changefreq: 'daily' },
     { loc: '/categories', priority: '0.7', changefreq: 'weekly' },
     { loc: '/cities', priority: '0.7', changefreq: 'weekly' },
+    { loc: '/events', priority: '0.8', changefreq: 'daily' },
     { loc: '/about', priority: '0.4', changefreq: 'monthly' },
   ];
   if (!sample) {
     for (const id of Object.keys(categoryCounts)) urls.push({ loc: `/category/${id}`, priority: '0.7', changefreq: 'daily' });
     for (const c of cities) urls.push({ loc: `/city/${c.key}`, priority: '0.7', changefreq: 'daily' });
+    for (const e of events) urls.push({ loc: `/events/${e.id}`, priority: '0.6', changefreq: 'daily' });
     for (const b of businesses) {
       urls.push({ loc: `/business/${b.slug}`, priority: '0.6', changefreq: 'weekly', lastmod: b.updatedAt ? new Date(b.updatedAt).toISOString().slice(0, 10) : today });
     }
@@ -543,7 +603,7 @@ async function main() {
     `// Written by scripts/build-data.mjs. Do not edit.\nexport const SITE = { url: ${JSON.stringify(SITE_URL)}, sample: ${sample}, generatedAt: ${JSON.stringify(generatedAt)} };\n`
   );
 
-  console.log(`[data] ${source}: ${businesses.length} businesses, ${cities.length} cities, ${Object.keys(categoryCounts).length} categories -> public/data (${routes.length} prerender routes)`);
+  console.log(`[data] ${source}: ${businesses.length} businesses, ${cities.length} cities, ${Object.keys(categoryCounts).length} categories, ${events.length} events -> public/data (${routes.length} prerender routes)`);
 }
 
 main().catch(e => {

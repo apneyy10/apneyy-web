@@ -192,7 +192,7 @@ function toParams(f: SearchFilters): Params {
               <div class="ml-2 mt-1 space-y-0.5 border-l border-line pl-3">
                 @for (c of g.categories; track c.id) {
                   <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm hover:bg-sunk" [class.opacity-50]="!catCounts()[c.id] && !f().categories.includes(c.id)">
-                    <input type="checkbox" class="h-4 w-4 rounded accent-[#a3242f]" [checked]="f().categories.includes(c.id)" (change)="toggle('categories', c.id)" />
+                    <input type="checkbox" class="h-4 w-4 rounded accent-[#e00000]" [checked]="f().categories.includes(c.id)" (change)="toggle('categories', c.id)" />
                     <span class="flex-1">{{ c.label }}</span>
                     <span class="text-xs text-ink-4">{{ catCounts()[c.id] || 0 }}</span>
                   </label>

@@ -9,11 +9,11 @@ module.exports = {
         // Same red as the "A" icon (public/logo-a.png), used for the "apneyy" wordmark.
         logo: '#fe0000',
         brand: {
-          DEFAULT: '#a3242f',
-          ink: '#7d1a23',
-          light: '#fdf6f4',
-          border: '#ecd3cf',
-          hover: '#8e1f29'
+          DEFAULT: '#e00000',
+          ink: '#a80000',
+          light: '#fff5f5',
+          border: '#f8d0d0',
+          hover: '#c00000'
         },
         paper: '#fbfaf7',
         ink: {
