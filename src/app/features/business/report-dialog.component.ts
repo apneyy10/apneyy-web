@@ -28,7 +28,7 @@ import { ToastService } from '../../core/ui/toast.service';
               <legend class="apneyy-label">What’s the issue?</legend>
               @for (r of reasons; track r.id) {
                 <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-sm transition has-[:checked]:border-brand has-[:checked]:bg-brand-light">
-                  <input type="radio" name="reason" [value]="r.id" [(ngModel)]="reason" class="accent-[#a3242f]" /> {{ r.label }}
+                  <input type="radio" name="reason" [value]="r.id" [(ngModel)]="reason" class="accent-[#e00000]" /> {{ r.label }}
                 </label>
               }
             </fieldset>
