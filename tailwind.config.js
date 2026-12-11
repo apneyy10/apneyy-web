@@ -6,6 +6,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // Same red as the "A" icon (public/logo-a.png), used for the "apneyy" wordmark.
+        logo: '#fe0000',
         brand: {
           DEFAULT: '#a3242f',
           ink: '#7d1a23',
