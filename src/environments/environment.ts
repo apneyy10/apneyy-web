@@ -11,4 +11,8 @@ export const environment = {
   /** Where owners list and manage their business (apneyy-crm). */
   businessPortalUrl: 'https://business.apneyy.com/',
   supportEmail: 'hello@apneyy.com',
+  uploads: {
+    /** Upload-signer Lambda shared with the portals (event photos). Empty turns photo uploads off. */
+    signerUrl: 'https://s4ysdaqaw3rimocosyjkluzcbu0cpnsa.lambda-url.us-east-1.on.aws/',
+  },
 };
