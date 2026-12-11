@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { CategoryService } from '../core/data/category.service';
 import { IconComponent } from './icon.component';
 import { PhotoComponent } from './photo.component';
+import { listingSrcset } from '../core/util/text.util';
 
 const GRADIENTS: Record<string, string> = {
   food: 'from-[#fff1e0] via-[#fde3d6] to-[#f9d2d0]',
@@ -24,7 +25,7 @@ const GRADIENTS: Record<string, string> = {
   host: { class: 'block relative overflow-hidden' },
   template: `
     @if (src()) {
-      <img [src]="src()" [alt]="alt()" class="h-full w-full object-cover transition duration-700 group-hover:scale-105" [attr.loading]="eager() ? 'eager' : 'lazy'" [attr.fetchpriority]="eager() ? 'high' : null" decoding="async" width="1600" height="900" />
+      <img [src]="src()" [attr.srcset]="srcset()" [attr.sizes]="srcset() ? sizes() : null" [alt]="alt()" class="h-full w-full object-cover transition duration-700 group-hover:scale-105" [attr.loading]="eager() ? 'eager' : 'lazy'" [attr.fetchpriority]="eager() ? 'high' : null" decoding="async" width="1600" height="900" />
     } @else {
       <app-photo class="absolute inset-0 bg-gradient-to-br {{ gradient() }}" [key]="image()" [sizes]="sizes()" [eager]="eager()" imgClass="transition duration-700 group-hover:scale-105">
         <div class="bg-motif absolute inset-0 opacity-70"></div>
@@ -49,6 +50,7 @@ export class CoverComponent {
   readonly iconSize = input('3.5rem');
   readonly sizes = input('(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 90vw');
 
+  readonly srcset = computed(() => listingSrcset(this.src()));
   private readonly cats = inject(CategoryService);
   readonly icon = computed(() => this.cats.icon(this.category()));
   readonly label = computed(() => this.cats.label(this.category()));

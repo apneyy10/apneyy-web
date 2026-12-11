@@ -25,6 +25,7 @@ import { ReviewsComponent } from './reviews.component';
 import { ReportDialogComponent } from './report-dialog.component';
 import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../shared/icon.component';
+import { listingSrcset } from '../../core/util/text.util';
 
 type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[] } | { state: 'missing' } | { state: 'loading' };
 
@@ -75,7 +76,7 @@ const LANGUAGE_CODES: Record<string, string> = {
               </button>
               @for (p of b.photos.slice(1, 5); track p; let i = $index) {
                 <button type="button" class="group relative overflow-hidden" (click)="openPhoto(i + 1)" [attr.aria-label]="'Open photo ' + (i + 2)">
-                  <img [src]="p" [alt]="b.name + ' photo ' + (i + 2)" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" width="1200" height="900" />
+                  <img [src]="p" [attr.srcset]="srcset(p)" sizes="25vw" [alt]="b.name + ' photo ' + (i + 2)" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" width="1200" height="900" />
                   @if (i === 3 && b.photos.length > 5) {
                     <span class="absolute inset-0 grid place-items-center bg-ink/50 text-lg font-semibold text-white">+{{ b.photos.length - 5 }} more</span>
                   }
@@ -86,7 +87,7 @@ const LANGUAGE_CODES: Record<string, string> = {
               <app-carousel label="Photos" [showProgress]="true">
                 @for (p of b.photos; track p; let i = $index) {
                   <button type="button" class="aspect-[4/3] w-[86vw] overflow-hidden rounded-2xl" (click)="openPhoto(i)" [attr.aria-label]="'Open photo ' + (i + 1)">
-                    <img [src]="p" [alt]="b.name + ' photo ' + (i + 1)" class="h-full w-full object-cover" [attr.loading]="i ? 'lazy' : 'eager'" />
+                    <img [src]="p" [attr.srcset]="srcset(p)" sizes="86vw" [alt]="b.name + ' photo ' + (i + 1)" class="h-full w-full object-cover" [attr.loading]="i ? 'lazy' : 'eager'" />
                   </button>
                 }
               </app-carousel>
@@ -320,6 +321,7 @@ const LANGUAGE_CODES: Record<string, string> = {
   `,
 })
 export class BusinessComponent {
+  readonly srcset = listingSrcset;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly data = inject(DataService);

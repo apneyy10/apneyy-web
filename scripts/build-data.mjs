@@ -20,6 +20,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleBusinesses } from './sample-data.mjs';
+import { localizePhotos } from './listing-photos.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'data');
@@ -258,6 +259,24 @@ function toEntry(b) {
   };
 }
 
+const DEFAULT_TZ = 'America/New_York';
+
+/**
+ * Cards drop empty fields (and keys the app can rebuild) to keep the JSON small:
+ * with ~6,000 listings most are '' or []. DataService.inflate() puts the defaults back.
+ */
+function compact(e) {
+  const out = {};
+  for (const [k, v] of Object.entries(e)) {
+    if (v === '' || v === null || v === undefined) continue;
+    if (Array.isArray(v) && !v.length) continue;
+    if (k === 'cityKey') continue;
+    if (k === 'timezone' && (v === DEFAULT_TZ || !e.hours)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 function distanceKm(a, b) {
   if (a.lat == null || b.lat == null) return null;
   const R = 6371;
@@ -361,6 +380,7 @@ async function main() {
     .map(toPublicBusiness)
     .filter(b => b.name && b.address.city && b.address.state);
   if (source === 'firestore') await geocodeMissing(businesses);
+  if (process.env.APNEYY_REMOTE_PHOTOS !== '1') await localizePhotos(businesses, join(ROOT, 'public'));
 
   // Two listings can't share a URL.
   const seen = new Set();
@@ -371,6 +391,7 @@ async function main() {
 
   businesses.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
   const entries = businesses.map(toEntry);
+  const lean = list => list.map(compact);
 
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
@@ -398,13 +419,13 @@ async function main() {
 
   write('catalog.json', { items: catalog });
   write('features.json', { web: features });
-  write('directory.json', { generatedAt, sample, entries });
+  write('directory.json', { generatedAt, sample, entries: lean(entries) });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });
   write('home.json', {
     generatedAt,
     sample,
     total: entries.length,
-    newest: entries.slice(0, 12),
+    newest: lean(entries.slice(0, 12)),
     cities: cities.slice(0, 12).map(({ categories, ...c }) => c),
     cityCount: cities.length,
     categoryCounts,
@@ -412,7 +433,7 @@ async function main() {
   });
 
   for (const b of businesses) {
-    write(`b/${b.slug}.json`, { business: b, similar: similarTo(b, entries), sample });
+    write(`b/${b.slug}.json`, { business: b, similar: lean(similarTo(b, entries)), sample });
   }
   for (const id of Object.keys(categoryCounts)) {
     const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
@@ -420,7 +441,7 @@ async function main() {
     for (const e of list) cityCounts[e.cityKey] = (cityCounts[e.cityKey] || 0) + 1;
     write(`category/${id}.json`, {
       id,
-      entries: list,
+      entries: lean(list),
       cities: Object.entries(cityCounts)
         .map(([key, count]) => ({ ...cityMap.get(key), count, categories: undefined }))
         .sort((a, b) => b.count - a.count),
@@ -433,7 +454,7 @@ async function main() {
       state: c.state,
       key: c.key,
       categoryCounts: c.categories,
-      entries: entries.filter(e => e.cityKey === c.key),
+      entries: lean(entries.filter(e => e.cityKey === c.key)),
       sample,
     });
   }

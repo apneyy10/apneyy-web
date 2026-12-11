@@ -27,3 +27,12 @@ export function distanceMiles(a: { lat: number | null; lng: number | null }, b: 
 export function plural(n: number, one: string, many = one + 's'): string {
   return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 }
+
+/**
+ * Listing photos copied onto the site at build time live at /img/l/<hash>-960.webp with a
+ * 480px twin (scripts/listing-photos.mjs). Returns a srcset for those, null for any other URL.
+ */
+export function listingSrcset(url: string | null | undefined): string | null {
+  const m = /^(\/img\/l\/[a-f0-9]+)-960\.webp$/.exec(url || '');
+  return m ? `${m[1]}-480.webp 480w, ${m[1]}-960.webp 960w` : null;
+}
