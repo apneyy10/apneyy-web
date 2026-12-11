@@ -27,6 +27,11 @@ import { IconComponent } from '../../shared/icon.component';
 
 type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[] } | { state: 'missing' } | { state: 'loading' };
 
+const LANGUAGE_CODES: Record<string, string> = {
+  Hindi: 'hi', Punjabi: 'pa', Gujarati: 'gu', Urdu: 'ur', Bengali: 'bn', Tamil: 'ta', Telugu: 'te',
+  Malayalam: 'ml', Kannada: 'kn', Marathi: 'mr', Nepali: 'ne', Sinhala: 'si',
+};
+
 @Component({
   selector: 'app-business',
   standalone: true,
@@ -103,6 +108,14 @@ type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[]
                 <p class="inline-flex items-center gap-1.5 text-sm font-semibold text-saffron-ink"><app-icon [name]="categoryIcon()" /> {{ categoryLabel() }}</p>
                 <h1 class="mt-1 font-display text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">{{ b.name }}</h1>
                 @if (b.nameNative) { <p class="mt-0.5 text-lg text-ink-3">{{ b.nameNative }}</p> }
+                @if (b.languageLine; as line) {
+                  <p class="mt-1.5 text-base text-ink-2" [attr.lang]="langCode(line.language)" [attr.dir]="line.language === 'Urdu' ? 'rtl' : null">“{{ line.text }}”
+                    <span class="ml-1 text-xs font-semibold text-ink-3" lang="en">{{ line.language }}@if (line.english) { · {{ line.english }}}</span>
+                  </p>
+                }
+                @if (extraCategoryLabels().length) {
+                  <p class="mt-2 text-xs text-ink-3">Also listed under {{ extraCategoryLabels().join(', ') }}</p>
+                }
                 <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-2">
                   @if (open() === true) {
                     <span class="apneyy-badge bg-apneyyGreen-tint text-apneyyGreen"><span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-green-600"></span>Open now</span>
@@ -121,7 +134,9 @@ type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[]
               @if (b.phone) {
                 <a [href]="'tel:' + b.phone" class="apneyy-btn-primary !h-11"><app-icon name="phone" /> Call</a>
               }
-              <a [href]="directionsUrl()" target="_blank" rel="noopener" class="apneyy-btn-outline !h-11"><app-icon name="navigation" /> Directions</a>
+              @if (!b.hideAddress) {
+                <a [href]="directionsUrl()" target="_blank" rel="noopener" class="apneyy-btn-outline !h-11"><app-icon name="navigation" /> Directions</a>
+              }
               @if (b.website) {
                 <a [href]="link(b.website)" target="_blank" rel="noopener nofollow" class="apneyy-btn-outline !h-11"><app-icon name="globe" /> Website</a>
               }
@@ -225,16 +240,23 @@ type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[]
             }
 
             <section class="apneyy-card overflow-hidden" aria-labelledby="loc-h">
-              @if (mapUrl(); as m) {
+              @if (!b.hideAddress && mapUrl(); as m) {
                 <iframe [src]="m" class="h-48 w-full border-0" loading="lazy" referrerpolicy="no-referrer" [title]="'Map of ' + b.name"></iframe>
               }
               <div class="space-y-3 p-5 text-sm">
                 <h2 id="loc-h" class="font-display text-lg font-bold">Location & contact</h2>
-                <address class="not-italic leading-relaxed text-ink-2">
-                  {{ b.address.line1 }}@if (b.address.line2) {, {{ b.address.line2 }}}<br />
-                  {{ b.address.city }}, {{ b.address.state }} {{ b.address.postalCode }}
-                </address>
-                <a [href]="directionsUrl()" target="_blank" rel="noopener" class="inline-block font-semibold text-brand hover:underline">Get directions →</a>
+                @if (b.hideAddress) {
+                  <p class="leading-relaxed text-ink-2">
+                    <span class="font-semibold text-ink">Serves customers in</span> {{ b.serviceArea || b.address.city + ', ' + b.address.state }}<br />
+                    <span class="text-ink-3">Based in {{ b.address.city }}, {{ b.address.state }}. Call to book or ask where they serve.</span>
+                  </p>
+                } @else {
+                  <address class="not-italic leading-relaxed text-ink-2">
+                    {{ b.address.line1 }}@if (b.address.line2) {, {{ b.address.line2 }}}<br />
+                    {{ b.address.city }}, {{ b.address.state }} {{ b.address.postalCode }}
+                  </address>
+                  <a [href]="directionsUrl()" target="_blank" rel="noopener" class="inline-block font-semibold text-brand hover:underline">Get directions →</a>
+                }
                 @if (b.phone) { <p><a [href]="'tel:' + b.phone" class="inline-flex items-center gap-2 font-semibold text-ink hover:text-brand"><app-icon name="phone" class="text-ink-3" /> {{ b.phoneDisplay }}</a></p> }
                 @if (b.email) { <p><a [href]="'mailto:' + b.email" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="mail" class="text-ink-3" /> {{ b.email }}</a></p> }
                 @if (b.website) { <p><a [href]="link(b.website)" target="_blank" rel="noopener nofollow" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="globe" class="text-ink-3" /> {{ b.website.replace('https://', '').replace('http://', '') }}</a></p> }
@@ -394,10 +416,16 @@ export class BusinessComponent {
       .map(([k, label]) => ({ label, url: this.link(s[k]!) }));
   });
 
+  readonly extraCategoryLabels = computed(() => (this.b()?.additionalCategories ?? []).map(c => this.cats.label(c)));
+
+  langCode(name: string): string | null {
+    return LANGUAGE_CODES[name] ?? null;
+  }
+
   readonly directionsUrl = computed(() => {
     const b = this.b();
     if (!b) return '#';
-    const q = b.address.lat != null ? `${b.address.lat},${b.address.lng}` : `${b.name}, ${b.address.line1}, ${b.address.city}, ${b.address.state} ${b.address.postalCode}`;
+    const q = b.address.lat != null ? `${b.address.lat},${b.address.lng}` : [b.name, b.address.line1, b.address.city, `${b.address.state} ${b.address.postalCode}`].filter(Boolean).join(', ');
     return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`;
   });
 
@@ -458,7 +486,7 @@ export class BusinessComponent {
     });
     if (this.browser) {
       this.recent.push({
-        id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, city: b.address.city, state: b.address.state,
+        id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, extraCategories: b.additionalCategories, city: b.address.city, state: b.address.state,
         postalCode: b.address.postalCode, cityKey: b.cityKey, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
         services: b.services, connections: b.connections, priceRange: b.priceRange, photo: b.photos[0] || '', logo: b.logo, summary: b.description.slice(0, 160),
         hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt,
@@ -481,7 +509,7 @@ export class BusinessComponent {
       logo: b.logo || undefined,
       address: {
         '@type': 'PostalAddress',
-        streetAddress: [b.address.line1, b.address.line2].filter(Boolean).join(', '),
+        streetAddress: [b.address.line1, b.address.line2].filter(Boolean).join(', ') || undefined,
         addressLocality: b.address.city,
         addressRegion: b.address.state,
         postalCode: b.address.postalCode,

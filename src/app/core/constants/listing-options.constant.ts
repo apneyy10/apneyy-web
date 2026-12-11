@@ -121,8 +121,8 @@ export const DIETARY: readonly Option[] = [
 
 /** Ways customers can be served. Food services only show for food businesses. */
 export const SERVICES: readonly (Option & { foodOnly?: boolean })[] = [
-  { id: 'dine_in', label: 'Dine-in', foodOnly: true },
-  { id: 'takeout', label: 'Takeout', foodOnly: true },
+  { id: 'dine_in', label: 'Dine-in' },
+  { id: 'takeout', label: 'Takeaway' },
   { id: 'delivery', label: 'Delivery' },
   { id: 'catering', label: 'Catering', foodOnly: true },
   { id: 'buffet', label: 'Lunch buffet', foodOnly: true },
@@ -136,6 +136,7 @@ export const SERVICES: readonly (Option & { foodOnly?: boolean })[] = [
 ] as const;
 
 export const AMENITIES: readonly Option[] = [
+  { id: 'parking', label: 'Parking' },
   { id: 'free_parking', label: 'Free parking' },
   { id: 'wheelchair', label: 'Wheelchair accessible' },
   { id: 'kid_friendly', label: 'Kid friendly' },

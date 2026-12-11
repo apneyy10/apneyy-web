@@ -279,7 +279,7 @@ export class SearchComponent implements OnDestroy {
   /** Category counts with every filter applied except category itself. */
   readonly catCounts = computed(() => {
     const base = runSearch(this.entries() ?? [], { ...this.f(), categories: [], sort: 'name' }, { categoryLabel: id => this.cats.label(id), categoryGroup: id => this.cats.group(id), origin: null });
-    return facetCounts(base, e => e.category);
+    return facetCounts(base, e => [e.category, ...(e.extraCategories ?? [])]);
   });
 
   readonly cityOptions = computed(() => {

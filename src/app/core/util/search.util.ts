@@ -75,7 +75,7 @@ export function runSearch(entries: DirectoryEntry[], f: SearchFilters, ctx: Sear
   const out: SearchHit[] = [];
 
   for (const e of entries) {
-    if (f.categories.length && !f.categories.includes(e.category)) continue;
+    if (f.categories.length && !f.categories.includes(e.category) && !(e.extraCategories ?? []).some(c => f.categories.includes(c))) continue;
     if (f.group && ctx.categoryGroup(e.category) !== f.group) continue;
     if (f.languages.length && !f.languages.some(l => e.languages.includes(l))) continue;
     if (f.dietary.length && !f.dietary.every(d => e.dietary.includes(d))) continue;

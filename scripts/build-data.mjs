@@ -164,6 +164,11 @@ function cleanLinks(o) {
   return out;
 }
 
+function cleanLanguageLine(l) {
+  if (!l || typeof l !== 'object' || !str(l.text) || !str(l.language)) return null;
+  return { language: str(l.language), text: str(l.text), english: str(l.english) };
+}
+
 /** The public shape of a business. Never includes owner, compliance or audit fields. */
 function toPublicBusiness(raw) {
   const a = raw.address || {};
@@ -176,6 +181,7 @@ function toPublicBusiness(raw) {
     name: str(raw.name),
     nameNative: str(raw.nameNative),
     category: str(raw.category) || 'other_service',
+    additionalCategories: arr(raw.additionalCategories).filter(c => c !== str(raw.category)).slice(0, 3),
     connections: arr(raw.indianConnection),
     cuisines: arr(raw.cuisines),
     dietary: arr(raw.dietary),
@@ -183,6 +189,7 @@ function toPublicBusiness(raw) {
     amenities: arr(raw.amenities),
     tags: arr(raw.tags).slice(0, 20),
     languages: arr(raw.languagesSpoken),
+    languageLine: cleanLanguageLine(raw.languageLine),
     description: str(raw.description),
     phone: str(raw.phone),
     phoneDisplay: str(raw.phoneDisplay) || str(raw.phone),
@@ -191,9 +198,12 @@ function toPublicBusiness(raw) {
     menuUrl: str(raw.menuUrl),
     orderingLinks: cleanLinks(raw.orderingLinks),
     socialLinks: cleanLinks(raw.socialLinks),
+    // Service-area businesses keep their street private.
+    hideAddress: raw.hideAddress === true,
+    serviceArea: raw.hideAddress === true ? str(raw.serviceArea) : '',
     address: {
-      line1: str(a.line1),
-      line2: str(a.line2),
+      line1: raw.hideAddress === true ? '' : str(a.line1),
+      line2: raw.hideAddress === true ? '' : str(a.line2),
       city,
       state,
       postalCode: str(a.postalCode),
@@ -225,6 +235,7 @@ function toEntry(b) {
     name: b.name,
     nameNative: b.nameNative,
     category: b.category,
+    extraCategories: b.additionalCategories,
     city: b.address.city,
     state: b.address.state,
     postalCode: b.address.postalCode,
@@ -372,7 +383,7 @@ async function main() {
   for (const e of entries) {
     const c = cityMap.get(e.cityKey) || { key: e.cityKey, city: e.city, state: e.state, count: 0, categories: {} };
     c.count++;
-    c.categories[e.category] = (c.categories[e.category] || 0) + 1;
+    for (const cat of [e.category, ...e.extraCategories]) c.categories[cat] = (c.categories[cat] || 0) + 1;
     cityMap.set(e.cityKey, c);
   }
   const cities = [...cityMap.values()].sort((a, b) => b.count - a.count || a.city.localeCompare(b.city));
@@ -381,7 +392,7 @@ async function main() {
   const categoryCounts = {};
   const languageCounts = {};
   for (const e of entries) {
-    categoryCounts[e.category] = (categoryCounts[e.category] || 0) + 1;
+    for (const cat of [e.category, ...e.extraCategories]) categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
     for (const l of e.languages) languageCounts[l] = (languageCounts[l] || 0) + 1;
   }
 
@@ -404,7 +415,7 @@ async function main() {
     write(`b/${b.slug}.json`, { business: b, similar: similarTo(b, entries), sample });
   }
   for (const id of Object.keys(categoryCounts)) {
-    const list = entries.filter(e => e.category === id);
+    const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
     const cityCounts = {};
     for (const e of list) cityCounts[e.cityKey] = (cityCounts[e.cityKey] || 0) + 1;
     write(`category/${id}.json`, {
