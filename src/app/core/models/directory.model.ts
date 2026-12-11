@@ -25,6 +25,8 @@ export interface DirectoryEntry {
   name: string;
   nameNative: string;
   category: string;
+  /** Up to 3 more categories the business is also listed under. */
+  extraCategories: string[];
   city: string;
   state: string;
   postalCode: string;
@@ -60,6 +62,7 @@ export interface PublicBusiness {
   name: string;
   nameNative: string;
   category: string;
+  additionalCategories: string[];
   connections: string[];
   cuisines: string[];
   dietary: string[];
@@ -67,6 +70,8 @@ export interface PublicBusiness {
   amenities: string[];
   tags: string[];
   languages: string[];
+  /** One line the owner wrote in another language they serve customers in. */
+  languageLine: { language: string; text: string; english: string } | null;
   description: string;
   phone: string;
   phoneDisplay: string;
@@ -75,6 +80,9 @@ export interface PublicBusiness {
   menuUrl: string;
   orderingLinks: Partial<Record<'doordash' | 'ubereats' | 'grubhub' | 'direct', string>>;
   socialLinks: Partial<Record<'instagram' | 'facebook' | 'yelp' | 'googleMaps', string>>;
+  /** Service-area business: no street address, only city and service area. */
+  hideAddress: boolean;
+  serviceArea: string;
   address: {
     line1: string;
     line2: string;

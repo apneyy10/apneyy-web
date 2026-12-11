@@ -27,6 +27,7 @@ export async function fetchLiveBusiness(slug: string): Promise<PublicBusiness | 
     name: str(d['name']),
     nameNative: str(d['nameNative']),
     category: str(d['category']) || 'other_service',
+    additionalCategories: arr(d['additionalCategories']).slice(0, 3),
     connections: arr(d['indianConnection']),
     cuisines: arr(d['cuisines']),
     dietary: arr(d['dietary']),
@@ -34,6 +35,10 @@ export async function fetchLiveBusiness(slug: string): Promise<PublicBusiness | 
     amenities: arr(d['amenities']),
     tags: arr(d['tags']),
     languages: arr(d['languagesSpoken']),
+    languageLine:
+      d['languageLine'] && str(d['languageLine'].text) && str(d['languageLine'].language)
+        ? { language: str(d['languageLine'].language), text: str(d['languageLine'].text), english: str(d['languageLine'].english) }
+        : null,
     description: str(d['description']),
     phone: str(d['phone']),
     phoneDisplay: str(d['phoneDisplay']) || str(d['phone']),
@@ -42,9 +47,11 @@ export async function fetchLiveBusiness(slug: string): Promise<PublicBusiness | 
     menuUrl: str(d['menuUrl']),
     orderingLinks: d['orderingLinks'] ?? {},
     socialLinks: d['socialLinks'] ?? {},
+    hideAddress: d['hideAddress'] === true,
+    serviceArea: d['hideAddress'] === true ? str(d['serviceArea']) : '',
     address: {
-      line1: str(a.line1),
-      line2: str(a.line2),
+      line1: d['hideAddress'] === true ? '' : str(a.line1),
+      line2: d['hideAddress'] === true ? '' : str(a.line2),
       city,
       state,
       postalCode: str(a.postalCode),

@@ -71,7 +71,7 @@ export class CityComponent {
       .map(([id, count]) => ({ id, count, label: this.catSvc.label(id), icon: this.catSvc.icon(id) }))
       .sort((a, b) => b.count - a.count)
   );
-  readonly list = computed(() => (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat()));
+  readonly list = computed(() => (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat())));
 
   private prettyCity(): string {
     return (this.route.snapshot.paramMap.get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
