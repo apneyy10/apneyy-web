@@ -471,7 +471,7 @@ async function main() {
   writeFileSync(join(ROOT, 'public', 'sitemap.xml'), sitemap);
   writeFileSync(
     join(ROOT, 'public', 'robots.txt'),
-    sample ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /account\nDisallow: /saved\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+    sample ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /account\nDisallow: /profile\nDisallow: /saved\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
   );
 
   // The app reads the canonical origin from here.

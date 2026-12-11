@@ -92,7 +92,7 @@ export class SignupComponent {
     try {
       await fn();
       this.toast.show(`Welcome to Apneyy, ${this.auth.firstName()}!`, 'success');
-      void this.router.navigateByUrl(this.next === '/' ? '/saved' : this.next);
+      void this.router.navigateByUrl(this.next === '/' ? '/profile' : this.next);
     } catch (err) {
       this.error.set(authErrorMessage(err));
     } finally {

@@ -24,7 +24,7 @@ import { IconComponent } from '../../shared/icon.component';
           @if (summary(); as s) {
             @if (s.count) {
               <p class="mt-1 flex items-center gap-2 text-sm text-ink-2">
-                <app-stars [value]="s.average" [size]="18" /> <strong class="text-ink">{{ s.average.toFixed(1) }}</strong> · {{ s.count }} {{ s.count === 1 ? 'review' : 'reviews' }}
+                <span class="font-semibold text-ink">Apneyy rating</span> <app-stars [value]="s.average" [size]="18" /> <strong class="text-ink">{{ s.average.toFixed(1) }}</strong> · {{ s.count }} {{ s.count === 1 ? 'review' : 'reviews' }}
               </p>
             }
           }
