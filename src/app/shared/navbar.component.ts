@@ -28,10 +28,10 @@ import { environment } from '../../environments/environment';
         }
 
         <div class="ml-auto hidden items-center gap-1 md:flex">
-          <a routerLink="/search" class="apneyy-btn-ghost" [class.!text-brand]="onSearch() && !onEvents()">Explore</a>
+          <a routerLink="/search" class="apneyy-btn-ghost" [class.!text-brand]="onSearch()">Explore</a>
           <a routerLink="/categories" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Categories</a>
           @if (features().navCities) { <a routerLink="/cities" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Cities</a> }
-          <a routerLink="/search" [queryParams]="{ group: 'events' }" class="apneyy-btn-ghost" [class.!text-brand]="onEvents()">Events</a>
+          <a routerLink="/events" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Events</a>
           <a [href]="businessUrl" class="apneyy-btn-ghost">For business</a>
         </div>
 
@@ -74,7 +74,7 @@ import { environment } from '../../environments/environment';
             <a routerLink="/search" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Explore</a>
             <a routerLink="/categories" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Categories</a>
             @if (features().navCities) { <a routerLink="/cities" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Cities</a> }
-            <a routerLink="/search" [queryParams]="{ group: 'events' }" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Events</a>
+            <a routerLink="/events" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Events</a>
             <a [href]="businessUrl" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">List your business</a>
           </div>
         </div>
@@ -95,7 +95,6 @@ export class NavbarComponent {
   readonly url = signal(this.router.url);
   readonly onHome = computed(() => this.url().split('?')[0] === '/');
   readonly onSearch = computed(() => this.url().split('?')[0] === '/search');
-  readonly onEvents = computed(() => this.onSearch() && /[?&]group=events(&|$)/.test(this.url()));
   readonly features = inject(FeaturesService).flags;
   readonly solid = computed(() => this.scrolled() || !this.onHome() || this.mobile());
   readonly savedCount = computed(() => (this.browser ? this.saved.count() : 0));
