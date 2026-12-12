@@ -36,11 +36,17 @@ npm run images          # fetch stock photos listed in scripts/images/images.jso
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SITE_URL` | `https://apneyy.com` | Origin used for canonical URLs and the sitemap |
-| `APNEYY_STRICT_DATA` | unset | `1` = fail the build if Firestore can't be read, and never fall back to sample data. **Set this in production.** |
-| `APNEYY_SAMPLE_DATA` | unset | `1` = always use the sample listings (preview environments) |
+| `APNEYY_SAMPLE_DATA` | unset | `1` = use the sample listings (preview environments) |
+| `APNEYY_PRUNE_PHOTOS` | unset | `1` = delete `public/img/l` copies no listing uses any more (local runs) |
 
-Without `APNEYY_STRICT_DATA`, a build with no readable verified listings uses clearly labelled
-sample data, shows a preview banner and blocks search engines.
+If Firestore can't be read (for example the free daily read quota is used up), the build
+reuses the listings the live site published last time (`/data/snapshot.json`). If that isn't
+available either, the build stops so the current deployment stays live. It never switches to
+sample data on its own.
+
+Listing photos are downloaded once and saved as 480/960 px WebP in `public/img/l/`
+(committed), so cards load ~40 KB instead of ~1.7 MB PNGs. New photos are converted during
+the build; commit them after a local `npm run data` to keep builds fast.
 
 ## AWS Amplify
 

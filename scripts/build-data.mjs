@@ -13,13 +13,17 @@
  * Env:
  *   SITE_URL             Canonical origin, default https://apneyy.com
  *   APNEYY_SAMPLE_DATA=1 Use the bundled sample businesses (preview deployments only)
- *   APNEYY_STRICT_DATA=1 Fail the build when Firestore can't be read, and never fall
- *                        back to sample data. Turn on for production.
+ *
+ * If Firestore can't be read (e.g. the free daily read quota is used up) the build
+ * reuses the listings the live site published last time (public/data/snapshot.json).
+ * If that isn't available either the build stops, so the current site stays up.
+ * It never falls back to sample data on its own.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleBusinesses } from './sample-data.mjs';
+import { optimizePhotos, prunePhotos } from './listing-photos.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'data');
@@ -29,7 +33,6 @@ const API_KEY = 'AIzaSyAB-RwsOZVsIBSPL1MY43yuT4YLyxQ405E';
 const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 const SITE_URL = (process.env.SITE_URL || 'https://apneyy.com').replace(/\/+$/, '');
 const USE_SAMPLE = process.env.APNEYY_SAMPLE_DATA === '1';
-const STRICT = process.env.APNEYY_STRICT_DATA === '1';
 const PAGE_SIZE = 300;
 
 // ---------------------------------------------------------------------------
@@ -170,6 +173,38 @@ async function fetchCatalog() {
     if (e.status !== 404) console.warn(`[data] categories/catalog not read (${e.message}); using built-in categories.`);
     return null;
   }
+}
+
+/**
+ * Every build reads each verified listing once (about 6,000 reads). If Firestore
+ * refuses (daily quota used up, outage), rebuild from the copy the live site
+ * published last time, so the site keeps its listings instead of failing or
+ * falling back to sample data.
+ */
+async function fetchPublishedSnapshot() {
+  const get = async path => {
+    const r = await fetch(`${SITE_URL}/data/${path}`, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error(`${path}: HTTP ${r.status}`);
+    return r.json();
+  };
+  try {
+    const snap = await get('snapshot.json');
+    if (!snap.sample && Array.isArray(snap.businesses) && snap.businesses.length) return snap;
+  } catch {
+    /* older deployments have no snapshot.json; rebuild it from the per-business files */
+  }
+  const dir = await get('directory.json');
+  if (dir.sample) throw new Error('the live site is showing sample data');
+  const slugs = (dir.entries || []).map(e => e.slug).filter(Boolean);
+  if (!slugs.length) throw new Error('published directory is empty');
+  const [catalog, features] = await Promise.all([get('catalog.json').catch(() => null), get('features.json').catch(() => null)]);
+  const businesses = [];
+  for (let i = 0; i < slugs.length; i += 32) {
+    const part = await Promise.all(slugs.slice(i, i + 32).map(s => get(`b/${encodeURIComponent(s)}.json`).then(d => d.business).catch(() => null)));
+    businesses.push(...part.filter(Boolean));
+  }
+  if (businesses.length < slugs.length * 0.95) throw new Error(`only ${businesses.length}/${slugs.length} published listings could be read`);
+  return { businesses, catalog: catalog?.items ?? null, features: features?.web ?? null };
 }
 
 // ---------------------------------------------------------------------------
@@ -343,6 +378,22 @@ function similarTo(b, entries) {
     .map(x => x.e);
 }
 
+/**
+ * Lists repeat thousands of entries, so they're written without empty fields
+ * (src/app/core/util/entry.util.ts puts the defaults back in the browser).
+ */
+function compact(e) {
+  const out = {};
+  for (const [k, v] of Object.entries(e)) {
+    if (v === '' || v === null || v === undefined || (Array.isArray(v) && !v.length)) continue;
+    if (k === 'timezone' && (!e.hours || v === 'America/New_York')) continue;
+    if (k === 'cityKey') continue; // rebuilt from state + city
+    out[k] = typeof v === 'number' && (k === 'lat' || k === 'lng') ? Math.round(v * 1e4) / 1e4 : v;
+  }
+  return out;
+}
+const compactAll = list => list.map(compact);
+
 const xmlEscape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function write(rel, data) {
@@ -388,35 +439,45 @@ async function main() {
   let features = null;
   let events = [];
   let source = 'firestore';
+  let published = null;
 
   if (USE_SAMPLE) {
     raw = sampleBusinesses();
     source = 'sample';
+  } else if (process.env.APNEYY_RAW_FILE) {
+    // Local testing only: raw business documents from a JSON file.
+    raw = JSON.parse(readFileSync(process.env.APNEYY_RAW_FILE, 'utf8'));
+    source = 'file';
   } else {
     try {
       [raw, catalog, features, events] = await Promise.all([fetchVerifiedBusinesses(), fetchCatalog(), fetchFeatures(), fetchEvents()]);
     } catch (e) {
       const hint = e.status === 403 ? ' Deploy firestore.rules from apneyy-admin so verified listings are publicly readable.' : '';
-      if (STRICT) {
-        console.error(`[data] Could not read businesses: ${e.message.replace(/\.+$/, "")}.${hint}`);
+      console.warn(`[data] Could not read businesses: ${e.message.replace(/\.+$/, "")}.${hint}`);
+      try {
+        published = await fetchPublishedSnapshot();
+        ({ catalog, features } = published);
+        source = 'published';
+        console.warn(`[data] Using the ${published.businesses.length} listings the live site published last time (${SITE_URL}).`);
+      } catch (e2) {
+        // Failing keeps the current deployment live. Never ship sample data by accident:
+        // that is what replaced all real listings when the Firestore quota ran out.
+        console.error(`[data] Live site snapshot not available either (${e2.message}). Stopping the build so the current site stays up.`);
         process.exit(1);
       }
-      console.warn(`[data] Could not read businesses: ${e.message.replace(/\.+$/, "")}.${hint}`);
-      source = 'unavailable';
     }
-    // Until real listings are live, show clearly-labelled sample data (never indexed)
-    // rather than an empty site. Production sets APNEYY_STRICT_DATA=1.
-    if (!raw.length && !STRICT) {
-      console.warn('[data] No verified businesses yet; using sample data with a preview banner.');
-      raw = sampleBusinesses();
-      source = 'sample';
+    if (!raw.length && !published) {
+      console.error('[data] Firestore returned no verified businesses. Stopping the build so the current site stays up. Use APNEYY_SAMPLE_DATA=1 for a preview with sample data.');
+      process.exit(1);
     }
   }
 
-  const businesses = raw
-    .map(toPublicBusiness)
-    .filter(b => b.name && b.address.city && b.address.state);
+  const businesses = published
+    ? published.businesses.filter(b => b?.name && b.address?.city && b.address?.state)
+    : raw.map(toPublicBusiness).filter(b => b.name && b.address.city && b.address.state);
   if (source === 'firestore') await geocodeMissing(businesses);
+  const photoKeys = await optimizePhotos(businesses, ROOT);
+  if (process.env.APNEYY_PRUNE_PHOTOS === '1' && source === 'firestore') console.log(`[photos] pruned ${prunePhotos(photoKeys, ROOT)} unused files`);
 
   // Two listings can't share a URL.
   const seen = new Set();
@@ -453,15 +514,17 @@ async function main() {
   }
 
   write('catalog.json', { items: catalog });
+  // Only read by the next build, as its fallback when Firestore can't be read.
+  if (!sample) write('snapshot.json', { generatedAt, sample, businesses, catalog, features });
   write('features.json', { web: features });
   write('events.json', { generatedAt, events });
-  write('directory.json', { generatedAt, sample, entries });
+  write('directory.json', { generatedAt, sample, entries: compactAll(entries) });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });
   write('home.json', {
     generatedAt,
     sample,
     total: entries.length,
-    newest: entries.slice(0, 12),
+    newest: compactAll(entries.slice(0, 12)),
     cities: cities.slice(0, 12).map(({ categories, ...c }) => c),
     cityCount: cities.length,
     categoryCounts,
@@ -469,7 +532,7 @@ async function main() {
   });
 
   for (const b of businesses) {
-    write(`b/${b.slug}.json`, { business: b, similar: similarTo(b, entries), sample });
+    write(`b/${b.slug}.json`, { business: b, similar: compactAll(similarTo(b, entries)), sample });
   }
   for (const id of Object.keys(categoryCounts)) {
     const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
@@ -477,7 +540,7 @@ async function main() {
     for (const e of list) cityCounts[e.cityKey] = (cityCounts[e.cityKey] || 0) + 1;
     write(`category/${id}.json`, {
       id,
-      entries: list,
+      entries: compactAll(list),
       cities: Object.entries(cityCounts)
         .map(([key, count]) => ({ ...cityMap.get(key), count, categories: undefined }))
         .sort((a, b) => b.count - a.count),
@@ -490,7 +553,7 @@ async function main() {
       state: c.state,
       key: c.key,
       categoryCounts: c.categories,
-      entries: entries.filter(e => e.cityKey === c.key),
+      entries: compactAll(entries.filter(e => e.cityKey === c.key)),
       sample,
     });
   }
