@@ -105,6 +105,9 @@ export const CUISINES: readonly Option[] = [
   { id: 'indo_chinese', label: 'Indo-Chinese' },
   { id: 'tandoor_grill', label: 'Tandoor & grill' },
   { id: 'biryani', label: 'Biryani' },
+  { id: 'pakistani', label: 'Pakistani' },
+  { id: 'bangladeshi', label: 'Bangladeshi' },
+  { id: 'sri_lankan', label: 'Sri Lankan' },
   { id: 'nepali', label: 'Nepali & Himalayan' },
   { id: 'fusion', label: 'Fusion' },
 ] as const;

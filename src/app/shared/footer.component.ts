@@ -6,6 +6,7 @@ import { HOME_TOUR, SEARCH_TOUR, TourService } from '../core/ui/tour.service';
 import { environment } from '../../environments/environment';
 import { Router } from '@angular/router';
 import { IconComponent } from './icon.component';
+import { FeaturesService } from '../core/ui/features.service';
 
 @Component({
   selector: 'app-footer',
@@ -35,7 +36,7 @@ import { IconComponent } from './icon.component';
           <ul class="mt-4 space-y-2.5 text-sm">
             <li><a routerLink="/about" class="hover:text-white">About us</a></li>
             <li><a routerLink="/categories" class="hover:text-white">All categories</a></li>
-            <li><a routerLink="/cities" class="hover:text-white">All cities</a></li>
+            @if (features().navCities) { <li><a routerLink="/cities" class="hover:text-white">All cities</a></li> }
             <li><a [href]="'mailto:' + email" class="hover:text-white">Contact</a></li>
           </ul>
         </div>
@@ -65,6 +66,7 @@ import { IconComponent } from './icon.component';
 })
 export class FooterComponent {
   readonly cats = inject(CategoryService);
+  readonly features = inject(FeaturesService).flags;
   private readonly tour = inject(TourService);
   readonly tourEnabled = this.tour.enabled;
   private readonly router = inject(Router);

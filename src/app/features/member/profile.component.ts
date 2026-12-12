@@ -18,8 +18,7 @@ import { SavedListComponent } from './saved-list.component';
         <span class="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-brand to-saffron text-2xl font-bold text-white">{{ (name || 'A')[0].toUpperCase() }}</span>
         <div>
           <p class="apneyy-eyebrow">My profile</p>
-          <h1 class="font-display text-3xl font-bold">Namaste, {{ auth.firstName() }}</h1>
-          <p class="text-sm text-ink-3">{{ auth.user()?.email }}</p>
+          <h1 class="font-display text-3xl font-bold">Hi, {{ auth.firstName() }}</h1>
         </div>
       </div>
 

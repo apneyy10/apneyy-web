@@ -26,9 +26,10 @@ module.exports = {
         sunk: '#f2eee7',
         gold: '#e09f0b',
         saffron: {
-          DEFAULT: '#e8871e',
-          light: '#fff4e6',
-          ink: '#9a4f05',
+          // Accent family follows the icon red too (user asked for one theme color, 2026-12-11).
+          DEFAULT: '#ff4d4d',
+          light: '#fff5f5',
+          ink: '#a80000',
         },
         apneyyGreen: {
           DEFAULT: '#166534', // Dark green WCAG AA (6.4:1 contrast)

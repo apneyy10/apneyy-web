@@ -213,7 +213,7 @@ export class EventsComponent implements OnDestroy {
   }
 
   badge(e: CommunityEvent): string {
-    return e.status === 'verified' ? 'bg-emerald-50 text-emerald-800' : e.status === 'rejected' ? 'bg-red-50 text-red-800' : 'bg-saffron-light text-saffron-ink';
+    return e.status === 'verified' ? 'bg-emerald-50 text-emerald-800' : e.status === 'rejected' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800';
   }
 
   async withdraw(e: CommunityEvent): Promise<void> {

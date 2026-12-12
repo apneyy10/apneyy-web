@@ -43,7 +43,7 @@ export class SaveButtonComponent {
 
   readonly particles = Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * Math.PI * 2;
-    return { x: `${Math.round(Math.cos(a) * 22)}px`, y: `${Math.round(Math.sin(a) * 22)}px`, c: i % 2 ? '#e8871e' : '#e00000' };
+    return { x: `${Math.round(Math.cos(a) * 22)}px`, y: `${Math.round(Math.sin(a) * 22)}px`, c: i % 2 ? '#ff4d4d' : '#e00000' };
   });
 
   async toggle(e: Event): Promise<void> {
