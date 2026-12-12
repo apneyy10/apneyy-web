@@ -27,7 +27,7 @@ export const FEATURE_DEFAULTS = {
   businessOrderOnline: false,
   /** Price ($–$$$$) on listing cards and the Price filter on Explore. */
   listingPrice: false,
-  /** "Cities" link in the top nav and mobile menu. The /cities pages stay up. */
+  /** "Cities" link in the top nav, mobile menu and footer ("All cities"). The /cities pages stay up. */
   navCities: false,
 };
 
