@@ -20,7 +20,7 @@ import { IconComponent } from '../../shared/icon.component';
     <section aria-labelledby="reviews-h" class="scroll-mt-24" id="reviews">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="reviews-h" class="font-display text-2xl font-bold">Reviews</h2>
+          <h2 id="reviews-h" class="font-display text-2xl font-bold">Apneyy reviews</h2>
           @if (summary(); as s) {
             @if (s.count) {
               <p class="mt-1 flex items-center gap-2 text-sm text-ink-2">
@@ -62,7 +62,7 @@ import { IconComponent } from '../../shared/icon.component';
         } @else if (!items().length && (state() === 'ready' || state() === 'error')) {
           <div class="rounded-2xl border border-dashed border-line bg-white p-8 text-center">
             <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-light text-3xl text-brand"><app-icon name="star" /></span>
-            <p class="mt-2 font-semibold">No reviews yet</p>
+            <p class="mt-2 font-semibold">No Apneyy reviews yet</p>
             <p class="text-sm text-ink-3">Been here? Help the community by sharing your experience.</p>
           </div>
         }

@@ -126,7 +126,7 @@ const LANGUAGE_CODES: Record<string, string> = {
                   @if (status()) { <span>{{ status() }}</span> <span class="text-ink-4" aria-hidden="true">·</span> }
                   <span>{{ b.address.city }}, {{ b.address.state }}</span>
                   @if (b.priceRange) { <span class="text-ink-4" aria-hidden="true">·</span> <span class="font-semibold">{{ b.priceRange }}</span> }
-                  <a href="#reviews" class="font-semibold text-brand hover:underline">Reviews</a>
+                  <a href="#reviews" class="font-semibold text-brand hover:underline">Apneyy reviews</a>
                 </div>
               </div>
             </div>
