@@ -36,7 +36,7 @@ import { safeNext } from './login.component';
         </label>
         <label class="flex items-start gap-2.5 text-sm text-ink-2">
           <input type="checkbox" class="mt-0.5 h-4 w-4 accent-[#e00000]" [(ngModel)]="agree" name="agree" />
-          <span>I agree to the <a routerLink="/terms" class="font-semibold text-brand underline" target="_blank">Terms</a> and <a routerLink="/privacy" class="font-semibold text-brand underline" target="_blank">Privacy Policy</a>.</span>
+          <span>I agree to the <a routerLink="/terms" class="font-semibold text-brand underline" target="_blank">Terms of Service</a> and <a routerLink="/privacy" class="font-semibold text-brand underline" target="_blank">Privacy Policy</a>.</span>
         </label>
         @if (error()) { <p class="animate-fade-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ error() }}</p> }
         <button type="submit" class="apneyy-btn-primary w-full !py-3" [disabled]="busy()">{{ busy() ? 'Creating account…' : 'Create account' }}</button>
@@ -78,11 +78,15 @@ export class SignupComponent {
     if (!this.name.trim()) return this.error.set('Please tell us your name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) return this.error.set('Please enter a valid email address.');
     if (this.password().length < 8) return this.error.set('Your password needs at least 8 characters.');
-    if (!this.agree) return this.error.set('Please accept the Terms and Privacy Policy.');
+    if (!this.agree) return this.error.set('Please tick the box to agree to the Terms of Service and Privacy Policy.');
     await this.run(() => this.auth.signUp(this.name, this.email, this.password()));
   }
 
   google(): Promise<void> {
+    if (!this.agree) {
+      this.error.set('Please tick the box to agree to the Terms of Service and Privacy Policy.');
+      return Promise.resolve();
+    }
     return this.run(() => this.auth.signInWithGoogle());
   }
 

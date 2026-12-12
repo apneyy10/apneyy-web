@@ -46,8 +46,12 @@ import { FeaturesService } from '../core/ui/features.service';
             @if (tourEnabled()) {
               <li><button type="button" (click)="replayTour()" class="hover:text-white">Take the quick tour</button></li>
             }
-            <li><a routerLink="/privacy" class="hover:text-white">Privacy</a></li>
-            <li><a routerLink="/terms" class="hover:text-white">Terms</a></li>
+            <li><a routerLink="/terms" class="hover:text-white">Terms of Service</a></li>
+            <li><a routerLink="/privacy" class="hover:text-white">Privacy Policy</a></li>
+            <li><a routerLink="/cookie-policy" class="hover:text-white">Cookie Policy</a></li>
+            <li><a routerLink="/review-guidelines" class="hover:text-white">Review guidelines</a></li>
+            <li><a routerLink="/copyright" class="hover:text-white">Copyright &amp; takedown</a></li>
+            <li><a routerLink="/grievance" class="hover:text-white">Grievance &amp; legal notice</a></li>
           </ul>
         </div>
       </div>
