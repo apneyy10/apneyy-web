@@ -6,14 +6,14 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Same red as the "A" icon (public/logo-a.png), used for the "apneyy" wordmark.
-        logo: '#fe0000',
+        // Maroon, same as the "A" icon (public/logo-a.png), used for the "apneyy" wordmark.
+        logo: '#a3242f',
         brand: {
-          DEFAULT: '#e00000',
-          ink: '#a80000',
-          light: '#fff5f5',
-          border: '#f8d0d0',
-          hover: '#c00000'
+          DEFAULT: '#a3242f',
+          ink: '#7d1a23',
+          light: '#fdf6f4',
+          border: '#ecd3cf',
+          hover: '#8e1f29'
         },
         paper: '#fbfaf7',
         ink: {
@@ -26,10 +26,10 @@ module.exports = {
         sunk: '#f2eee7',
         gold: '#e09f0b',
         saffron: {
-          // Accent family follows the icon red too (user asked for one theme color, 2026-12-11).
-          DEFAULT: '#ff4d4d',
-          light: '#fff5f5',
-          ink: '#a80000',
+          // Accent family follows the maroon theme too (no orange; user asked 2026-12-21).
+          DEFAULT: '#c2414c',
+          light: '#fdf6f4',
+          ink: '#7d1a23',
         },
         apneyyGreen: {
           DEFAULT: '#166534', // Dark green WCAG AA (6.4:1 contrast)
