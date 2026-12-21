@@ -53,6 +53,30 @@ export const US_STATES: Readonly<Record<string, string>> = {
   WY: 'Wyoming',
 };
 
+/** Canadian provinces and territories. None of these codes clash with a US state code. */
+export const CA_PROVINCES: Readonly<Record<string, string>> = {
+  AB: 'Alberta',
+  BC: 'British Columbia',
+  MB: 'Manitoba',
+  NB: 'New Brunswick',
+  NL: 'Newfoundland and Labrador',
+  NS: 'Nova Scotia',
+  NT: 'Northwest Territories',
+  NU: 'Nunavut',
+  ON: 'Ontario',
+  PE: 'Prince Edward Island',
+  QC: 'Quebec',
+  SK: 'Saskatchewan',
+  YT: 'Yukon',
+};
+
+/** Full name of a US state or Canadian province code. */
 export function stateName(code: string): string {
-  return US_STATES[code?.toUpperCase()] ?? code;
+  const c = code?.toUpperCase();
+  return US_STATES[c] ?? CA_PROVINCES[c] ?? code;
+}
+
+/** ISO country for a state or province code: 'CA' for Canadian provinces, otherwise 'US'. */
+export function countryOf(code: string): 'US' | 'CA' {
+  return code?.toUpperCase() in CA_PROVINCES ? 'CA' : 'US';
 }

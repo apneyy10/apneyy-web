@@ -13,13 +13,14 @@
  * Env:
  *   SITE_URL             Canonical origin, default https://apneyy.com
  *   APNEYY_SAMPLE_DATA=1 Use the bundled sample businesses (preview deployments only)
+ *   APNEYY_FROM_LIVE=1   Reuse the live site's published listings (local testing, no Firestore reads)
  *
  * If Firestore can't be read (e.g. the free daily read quota is used up) the build
  * reuses the listings the live site published last time (public/data/snapshot.json).
  * If that isn't available either the build stops, so the current site stays up.
  * It never falls back to sample data on its own.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleBusinesses } from './sample-data.mjs';
@@ -409,8 +410,11 @@ function write(rel, data) {
  * Listings saved without map coordinates get them from the free US Census geocoder,
  * so "Use my current location" can sort them by distance. Never fails the build.
  */
+const CA_PROVINCES = new Set(['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
+
 async function geocodeMissing(businesses) {
-  const todo = businesses.filter(b => (b.address.lat == null || b.address.lng == null) && b.address.line1);
+  // The Census geocoder only knows US addresses.
+  const todo = businesses.filter(b => (b.address.lat == null || b.address.lng == null) && b.address.line1 && !CA_PROVINCES.has(b.address.state));
   let done = 0;
   const one = async b => {
     const a = b.address;
@@ -448,6 +452,11 @@ async function main() {
     // Local testing only: raw business documents from a JSON file.
     raw = JSON.parse(readFileSync(process.env.APNEYY_RAW_FILE, 'utf8'));
     source = 'file';
+  } else if (process.env.APNEYY_FROM_LIVE === '1') {
+    // Local testing only: reuse what the live site published, without Firestore reads.
+    published = await fetchPublishedSnapshot();
+    ({ catalog, features } = published);
+    source = 'published';
   } else {
     try {
       [raw, catalog, features, events] = await Promise.all([fetchVerifiedBusinesses(), fetchCatalog(), fetchFeatures(), fetchEvents()]);
@@ -558,40 +567,71 @@ async function main() {
     });
   }
 
+  // City + category pages ("Restaurants in Edison, NJ"). Same rule as
+  // cityCategoryIndexable() in src/app/core/seo/category-names.ts.
+  const cityCategoryPages = [];
+  for (const c of cities) {
+    const ids = Object.keys(c.categories);
+    if (ids.length < 2) continue;
+    for (const id of ids) if (c.categories[id] >= 2) cityCategoryPages.push(`/city/${c.key}/${id}`);
+  }
+
   // Prerender routes. Static pages are discovered from the router.
   const routes = [
     ...businesses.map(b => `/business/${b.slug}`),
     ...Object.keys(categoryCounts).map(id => `/category/${id}`),
     ...cities.map(c => `/city/${c.key}`),
+    ...cityCategoryPages,
     ...events.map(e => `/events/${e.id}`),
   ];
   writeFileSync(join(ROOT, 'prerender-routes.txt'), routes.join('\n') + '\n');
 
-  // Sitemap. Sample data is never indexed.
+  // Sitemaps. Pages are listed at the trailing-slash URL the host serves
+  // (Amplify 301s /about to /about/), matching each page's canonical tag.
+  // sitemap.xml is an index; each child file stays under the 50,000-URL limit
+  // so this keeps working with millions of listings. Sample data is never indexed.
   const today = generatedAt.slice(0, 10);
-  const urls = [
-    { loc: '/', priority: '1.0', changefreq: 'daily' },
-    { loc: '/search', priority: '0.8', changefreq: 'daily' },
-    { loc: '/categories', priority: '0.7', changefreq: 'weekly' },
-    { loc: '/cities', priority: '0.7', changefreq: 'weekly' },
-    { loc: '/events', priority: '0.8', changefreq: 'daily' },
-    { loc: '/about', priority: '0.4', changefreq: 'monthly' },
-  ];
+  const page = p => (p === '/' ? '/' : p.replace(/\/+$/, '') + '/');
+  const day = t => (t ? new Date(t).toISOString().slice(0, 10) : today);
+  const sitemaps = {
+    pages: ['/', '/search', '/categories', '/cities', '/events', '/about', '/terms', '/privacy', '/review-guidelines', '/business-terms'].map(loc => ({ loc })),
+    places: [],
+    events: [],
+    businesses: [],
+  };
   if (!sample) {
-    for (const id of Object.keys(categoryCounts)) urls.push({ loc: `/category/${id}`, priority: '0.7', changefreq: 'daily' });
-    for (const c of cities) urls.push({ loc: `/city/${c.key}`, priority: '0.7', changefreq: 'daily' });
-    for (const e of events) urls.push({ loc: `/events/${e.id}`, priority: '0.6', changefreq: 'daily' });
-    for (const b of businesses) {
-      urls.push({ loc: `/business/${b.slug}`, priority: '0.6', changefreq: 'weekly', lastmod: b.updatedAt ? new Date(b.updatedAt).toISOString().slice(0, 10) : today });
+    for (const id of Object.keys(categoryCounts)) sitemaps.places.push({ loc: `/category/${id}` });
+    for (const c of cities) sitemaps.places.push({ loc: `/city/${c.key}` });
+    for (const loc of cityCategoryPages) sitemaps.places.push({ loc });
+    for (const e of events) sitemaps.events.push({ loc: `/events/${e.id}`, lastmod: day(e.updatedAt) });
+    for (const b of businesses) sitemaps.businesses.push({ loc: `/business/${b.slug}`, lastmod: day(b.updatedAt), image: b.photos?.[0] });
+  }
+  const CHUNK = 40000;
+  const files = [];
+  for (const old of readdirSync(join(ROOT, 'public'))) if (/^sitemap-.*\.xml$/.test(old)) rmSync(join(ROOT, 'public', old));
+  for (const [name, urls] of Object.entries(sitemaps)) {
+    for (let i = 0; i * CHUNK < Math.max(urls.length, 1) && urls.length; i++) {
+      const part = urls.slice(i * CHUNK, (i + 1) * CHUNK);
+      const file = `sitemap-${name}${urls.length > CHUNK ? '-' + (i + 1) : ''}.xml`;
+      const xml =
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
+        part
+          .map(u => {
+            const img = u.image ? `<image:image><image:loc>${xmlEscape(u.image.startsWith('/') ? SITE_URL + u.image : u.image)}</image:loc></image:image>` : '';
+            return `  <url><loc>${xmlEscape(SITE_URL + page(u.loc))}</loc><lastmod>${u.lastmod || today}</lastmod>${img}</url>`;
+          })
+          .join('\n') +
+        '\n</urlset>\n';
+      writeFileSync(join(ROOT, 'public', file), xml);
+      files.push(file);
     }
   }
-  const sitemap =
-    '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    urls
-      .map(u => `  <url><loc>${xmlEscape(SITE_URL + u.loc)}</loc><lastmod>${u.lastmod || today}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`)
-      .join('\n') +
-    '\n</urlset>\n';
-  writeFileSync(join(ROOT, 'public', 'sitemap.xml'), sitemap);
+  writeFileSync(
+    join(ROOT, 'public', 'sitemap.xml'),
+    '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      files.map(f => `  <sitemap><loc>${xmlEscape(`${SITE_URL}/${f}`)}</loc><lastmod>${today}</lastmod></sitemap>`).join('\n') +
+      '\n</sitemapindex>\n'
+  );
   writeFileSync(
     join(ROOT, 'public', 'robots.txt'),
     sample ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /account\nDisallow: /profile\nDisallow: /saved\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
@@ -600,7 +640,7 @@ async function main() {
   // The app reads the canonical origin from here.
   writeFileSync(
     join(ROOT, 'src', 'environments', 'site.generated.ts'),
-    `// Written by scripts/build-data.mjs. Do not edit.\nexport const SITE = { url: ${JSON.stringify(SITE_URL)}, sample: ${sample}, generatedAt: ${JSON.stringify(generatedAt)} };\n`
+    `// Written by scripts/build-data.mjs. Do not edit.\nexport const SITE = { url: ${JSON.stringify(SITE_URL)}, sample: ${sample}, generatedAt: ${JSON.stringify(generatedAt)}, canada: ${businesses.some(b => CA_PROVINCES.has(b.address.state))} };\n`
   );
 
   console.log(`[data] ${source}: ${businesses.length} businesses, ${cities.length} cities, ${Object.keys(categoryCounts).length} categories, ${events.length} events -> public/data (${routes.length} prerender routes)`);

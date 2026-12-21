@@ -7,6 +7,7 @@ import { SeoService } from '../../core/seo/seo.service';
 import { CitySummary } from '../../core/models/directory.model';
 import { stateName } from '../../core/constants/geography.constant';
 import { fold } from '../../core/util/text.util';
+import { COVERAGE } from '../../core/seo/coverage';
 
 @Component({
   selector: 'app-cities',
@@ -61,7 +62,7 @@ export class CitiesComponent {
   constructor() {
     inject(SeoService).set({
       title: 'Cities',
-      description: 'Find restaurants, shops and services by city across the US on Apneyy.',
+      description: `Find restaurants, shops and services by city across ${COVERAGE} on Apneyy.`,
       path: '/cities',
     });
   }

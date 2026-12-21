@@ -17,6 +17,7 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { ToastService } from '../../core/ui/toast.service';
 import { IconComponent } from '../../shared/icon.component';
+import { COVERAGE } from '../../core/seo/coverage';
 
 const PAGE = 24;
 
@@ -323,7 +324,7 @@ export class SearchComponent implements OnDestroy {
   constructor() {
     this.seo.set({
       title: 'Explore businesses near you',
-      description: 'Search restaurants, grocers, salons, wedding vendors, temples and services across the US. Filter by language, Jain, halal, pure veg, price and open now.',
+      description: `Search restaurants, grocers, salons, wedding vendors, temples and services across ${COVERAGE}. Filter by language, Jain, halal, pure veg, price and open now.`,
       path: '/search',
     });
 
