@@ -146,6 +146,9 @@ function toParams(f: SearchFilters): Params {
               </div>
             </div>
           } @else {
+            @if (hits()[0].partial) {
+              <p class="mb-4 rounded-2xl bg-sunk px-4 py-3 text-sm text-ink-3">No listing matches every word you typed, so these match some of them.</p>
+            }
             <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               @for (h of shown(); track h.entry.id; let i = $index) {
                 <app-business-card class="animate-fade-up" [style.animation-delay.ms]="(i % PAGE) * 35" [entry]="h.entry" [miles]="h.miles" />
