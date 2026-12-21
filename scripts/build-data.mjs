@@ -394,6 +394,9 @@ function compact(e) {
 }
 const compactAll = list => list.map(compact);
 
+/** Listings per category data file. Big categories are split so a page never downloads thousands at once. */
+const CATEGORY_CHUNK = 120;
+
 const xmlEscape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function write(rel, data) {
@@ -538,9 +541,16 @@ async function main() {
     const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
     const cityCounts = {};
     for (const e of list) cityCounts[e.cityKey] = (cityCounts[e.cityKey] || 0) + 1;
+    // The page file holds only the first chunk; the rest load as the shopper scrolls.
+    const pages = Math.max(1, Math.ceil(list.length / CATEGORY_CHUNK));
+    for (let n = 2; n <= pages; n++) {
+      write(`category/${id}/${n}.json`, { entries: compactAll(list.slice((n - 1) * CATEGORY_CHUNK, n * CATEGORY_CHUNK)) });
+    }
     write(`category/${id}.json`, {
       id,
-      entries: compactAll(list),
+      total: list.length,
+      pages,
+      entries: compactAll(list.slice(0, CATEGORY_CHUNK)),
       cities: Object.entries(cityCounts)
         .map(([key, count]) => ({ ...cityMap.get(key), count, categories: undefined }))
         .sort((a, b) => b.count - a.count),

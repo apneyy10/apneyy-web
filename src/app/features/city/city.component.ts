@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { map, switchMap, tap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { CategoryService } from '../../core/data/category.service';
@@ -10,11 +10,14 @@ import { stateName } from '../../core/constants/geography.constant';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
+import { LoadMoreDirective } from '../../core/ui/load-more.directive';
+
+const PAGE = 24;
 
 @Component({
   selector: 'app-city',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent, LoadMoreDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden bg-ink text-white">
@@ -30,19 +33,24 @@ import { IconComponent } from '../../shared/icon.component';
     <div class="apneyy-container py-8">
       @if (cats().length > 1) {
         <div class="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1">
-          <button type="button" class="apneyy-chip" [attr.aria-pressed]="cat() === ''" (click)="cat.set('')">All</button>
+          <button type="button" class="apneyy-chip" [attr.aria-pressed]="cat() === ''" (click)="pickCat('')">All</button>
           @for (c of cats(); track c.id) {
-            <button type="button" class="apneyy-chip" [attr.aria-pressed]="cat() === c.id" (click)="cat.set(c.id)"><app-icon [name]="c.icon" /> {{ c.label }} <span class="text-ink-4">{{ c.count }}</span></button>
+            <button type="button" class="apneyy-chip" [attr.aria-pressed]="cat() === c.id" (click)="pickCat(c.id)"><app-icon [name]="c.icon" /> {{ c.label }} <span class="text-ink-4">{{ c.count }}</span></button>
           }
         </div>
       }
       <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        @for (e of list(); track e.id; let i = $index) {
+        @for (e of list().slice(0, limit()); track e.id; let i = $index) {
           <app-business-card [entry]="e" [appReveal]="i % 3" />
         } @empty {
           <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
         }
       </div>
+      @if (list().length > limit()) {
+        <div class="mt-10 text-center" (appLoadMore)="more()">
+          <button type="button" class="apneyy-btn-outline" (click)="more()">Show more ({{ list().length - limit() }} left)</button>
+        </div>
+      }
       <div class="mt-10 text-center">
         <a routerLink="/search" [queryParams]="{ where: title() + ', ' + (data()?.state ?? '') }" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
       </div>
@@ -64,6 +72,7 @@ export class CityComponent {
     { initialValue: null }
   );
   readonly cat = signal('');
+  readonly limit = signal(PAGE);
   readonly title = computed(() => this.data()?.city ?? this.prettyCity());
   readonly fullState = computed(() => stateName(this.data()?.state ?? this.route.snapshot.paramMap.get('state') ?? ''));
   readonly cats = computed(() =>
@@ -72,6 +81,20 @@ export class CityComponent {
       .sort((a, b) => b.count - a.count)
   );
   readonly list = computed(() => (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat())));
+
+  constructor() {
+    // Another city starts from "All" and the first 24 cards again.
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.pickCat(''));
+  }
+
+  pickCat(id: string): void {
+    this.cat.set(id);
+    this.limit.set(PAGE);
+  }
+
+  more(): void {
+    this.limit.update(n => n + PAGE);
+  }
 
   private prettyCity(): string {
     return (this.route.snapshot.paramMap.get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());

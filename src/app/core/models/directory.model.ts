@@ -131,6 +131,10 @@ export interface BusinessData {
 
 export interface CategoryData {
   id: string;
+  /** Listings in the whole category. Older files lack it; then it is entries.length. */
+  total?: number;
+  /** Number of data files; entries holds only the first. The rest are category/<id>/<n>.json. */
+  pages?: number;
   entries: DirectoryEntry[];
   cities: CitySummary[];
   sample: boolean;

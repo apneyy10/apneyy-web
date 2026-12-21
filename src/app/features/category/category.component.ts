@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map, switchMap, tap } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Subscription, from, map, mergeMap, switchMap, tap, toArray } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
-import { CategoryData } from '../../core/models/directory.model';
+import { CategoryData, DirectoryEntry } from '../../core/models/directory.model';
+import { LoadMoreDirective } from '../../core/ui/load-more.directive';
+import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { isOpenNow } from '../../core/util/hours.util';
@@ -17,7 +19,7 @@ const PAGE = 24;
 @Component({
   selector: 'app-category',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent, PhotoComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent, PhotoComponent, LoadMoreDirective, CardSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden border-b border-line bg-gradient-to-br from-[#fff3e4] to-paper">
@@ -57,9 +59,15 @@ const PAGE = 24;
             <app-business-card [entry]="e" [appReveal]="i % 3" />
           }
         </div>
-        @if (list().length > limit()) {
-          <div class="mt-10 text-center"><button type="button" class="apneyy-btn-outline" (click)="limit.set(limit() + 24)">Show more</button></div>
+        @if (hasMore()) {
+          <div class="mt-10 text-center" (appLoadMore)="more()">
+            <button type="button" class="apneyy-btn-outline" [disabled]="fetching()" (click)="more()">{{ fetching() ? 'Loading…' : 'Show more' }}</button>
+          </div>
         }
+      } @else if (hasMore() || cityLoading()) {
+        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" (appLoadMore)="more()">
+          @for (i of [1, 2, 3]; track i) { <app-card-skeleton /> }
+        </div>
       } @else {
         <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-16 text-center">
           <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-light text-3xl text-brand"><app-icon [name]="icon()" /></span>
@@ -91,25 +99,84 @@ export class CategoryComponent {
   readonly openNow = signal(false);
   readonly limit = signal(PAGE);
 
+  /** Chunks loaded after the first (big categories are split; see build-data.mjs). */
+  private readonly extra = signal<DirectoryEntry[]>([]);
+  private readonly loadedPages = signal(1);
+  readonly fetching = signal(false);
+  private fetchSub: Subscription | null = null;
+  /** With a city picked, the city's own file has every listing there, so no paging is needed. */
+  private readonly cityEntries = signal<DirectoryEntry[] | null>(null);
+  readonly cityLoading = computed(() => !!this.city() && this.cityEntries() === null);
+  private citySub: Subscription | null = null;
+
   readonly label = computed(() => this.cats.label(this.id()));
   readonly icon = computed(() => this.cats.icon(this.id()));
   readonly image = computed(() => this.cats.image(this.id()));
-  readonly count = computed(() => this.data()?.entries.length ?? 0);
+  readonly count = computed(() => this.data()?.total ?? this.data()?.entries.length ?? 0);
+  private readonly morePages = computed(() => !this.city() && this.loadedPages() < (this.data()?.pages ?? 1));
   readonly list = computed(() => {
-    let l = this.data()?.entries ?? [];
-    if (this.city()) l = l.filter(e => e.cityKey === this.city());
+    const id = this.id();
+    let l: DirectoryEntry[];
+    if (this.city()) l = (this.cityEntries() ?? []).filter(e => e.category === id || (e.extraCategories ?? []).includes(id));
+    else l = [...(this.data()?.entries ?? []), ...this.extra()];
     if (this.openNow()) l = l.filter(e => isOpenNow(e.hours, e.timezone) === true);
     return l;
   });
+  readonly hasMore = computed(() => this.list().length > this.limit() || this.morePages());
+
+  constructor() {
+    // A new category starts from its first chunk again.
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.fetchSub?.unsubscribe();
+      this.citySub?.unsubscribe();
+      this.extra.set([]);
+      this.loadedPages.set(1);
+      this.fetching.set(false);
+      this.city.set('');
+      this.cityEntries.set(null);
+      this.limit.set(PAGE);
+    });
+  }
+
+  /** Show the next 24 cards, fetching the next chunk of listings first when they run out. */
+  more(): void {
+    if (this.list().length > this.limit()) {
+      this.limit.update(n => n + PAGE);
+      return;
+    }
+    if (!this.morePages() || this.fetching()) return;
+    const id = this.id();
+    const first = this.loadedPages() + 1;
+    // "Open now" can hide most listings, so fetch every remaining chunk at once (a few in parallel)
+    // instead of one per scroll step. Otherwise fetch just the next chunk.
+    const last = this.openNow() ? (this.data()?.pages ?? 1) : first;
+    this.fetching.set(true);
+    this.fetchSub = from(Array.from({ length: last - first + 1 }, (_, i) => first + i))
+      .pipe(
+        mergeMap(n => this.dataSvc.categoryPage(id, n).pipe(map(entries => ({ n, entries }))), 6),
+        toArray()
+      )
+      .subscribe(chunks => {
+        const added = chunks.sort((a, b) => a.n - b.n).flatMap(c => c.entries);
+        this.extra.update(l => [...l, ...added]);
+        this.loadedPages.set(last);
+        this.fetching.set(false);
+      });
+  }
 
   pickCity(key: string): void {
     this.city.set(key);
     this.limit.set(PAGE);
+    this.citySub?.unsubscribe();
+    this.cityEntries.set(null);
+    if (!key) return;
+    const [state, city] = key.split('/');
+    this.citySub = this.dataSvc.city(state, city).subscribe(d => this.cityEntries.set(d?.entries ?? []));
   }
 
   private setSeo(id: string, d?: CategoryData | null): void {
     const label = this.cats.label(id);
-    const n = d?.entries.length ?? 0;
+    const n = d?.total ?? d?.entries.length ?? 0;
     const top = (d?.cities ?? []).slice(0, 3).map(c => c.city).join(', ');
     this.seo.set({
       title: `${label} near you`,

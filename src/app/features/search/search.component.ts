@@ -1,5 +1,5 @@
 import { FeaturesService } from '../../core/ui/features.service';
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, PLATFORM_ID, afterNextRender, computed, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +17,7 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { ToastService } from '../../core/ui/toast.service';
 import { IconComponent } from '../../shared/icon.component';
+import { LoadMoreDirective } from '../../core/ui/load-more.directive';
 
 const PAGE = 24;
 
@@ -56,7 +57,7 @@ function toParams(f: SearchFilters): Params {
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="border-b border-line bg-white/60">
@@ -67,12 +68,12 @@ function toParams(f: SearchFilters): Params {
           <label class="relative flex-1">
             <span class="sr-only">Search</span>
             <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" /></svg>
-            <input class="apneyy-input !py-3 !pl-11" placeholder="Name, food, service or tag" [ngModel]="f().q" (ngModelChange)="patch({ q: $event })" name="q" autocomplete="off" />
+            <input class="apneyy-input !py-3 !pl-11" placeholder="Name, food, service or tag" [ngModel]="f().q" (ngModelChange)="typed({ q: $event })" name="q" autocomplete="off" />
           </label>
           <label class="relative sm:w-64">
             <span class="sr-only">Where</span>
             <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-saffron-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" /></svg>
-            <input class="apneyy-input !py-3 !pl-11 !pr-12" [placeholder]="f().sort === 'distance' && origin() ? 'Near your current location' : 'City, state or ZIP'" [ngModel]="f().where" (ngModelChange)="patch({ where: $event })" name="where" list="city-list" autocomplete="off" />
+            <input class="apneyy-input !py-3 !pl-11 !pr-12" [placeholder]="f().sort === 'distance' && origin() ? 'Near your current location' : 'City, state or ZIP'" [ngModel]="f().where" (ngModelChange)="typed({ where: $event })" name="where" list="city-list" autocomplete="off" />
             <button type="button" (click)="useMyLocation()" [disabled]="geo.locating()" title="Use my current location" aria-label="Use my current location"
               class="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl text-lg text-brand transition hover:bg-brand-light disabled:opacity-50"
               [class.bg-brand-light]="f().sort === 'distance' && !!origin()" [class.animate-pulse]="geo.locating()">
@@ -155,7 +156,7 @@ function toParams(f: SearchFilters): Params {
               }
             </div>
             @if (shown().length < hits().length) {
-              <div #more class="mt-10 flex justify-center">
+              <div class="mt-10 flex justify-center" (appLoadMore)="limit.set(limit() + PAGE)">
                 <button type="button" class="apneyy-btn-outline" (click)="limit.set(limit() + PAGE)">Show more ({{ hits().length - shown().length }} left)</button>
               </div>
             }
@@ -255,7 +256,6 @@ export class SearchComponent implements OnDestroy {
   private readonly tour = inject(TourService);
   private readonly toast = inject(ToastService);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly more = viewChild<ElementRef<HTMLElement>>('more');
 
   readonly PAGE = PAGE;
   readonly languages = LANGUAGES.filter(l => l.code !== 'other');
@@ -271,7 +271,8 @@ export class SearchComponent implements OnDestroy {
   readonly origin = this.geo.origin;
   readonly limit = signal(PAGE);
   readonly sheet = signal(false);
-  private observer: IntersectionObserver | null = null;
+  private typeTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingTyped: Partial<SearchFilters> = {};
   private urlTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly hits = computed(() =>
@@ -339,15 +340,6 @@ export class SearchComponent implements OnDestroy {
     // The directory loads in the browser only; the prerendered page shows skeletons.
     if (this.browser) this.data.directory().subscribe(d => this.entries.set(d?.entries ?? []));
 
-    // Infinite scroll: load the next page when "Show more" comes into view.
-    effect(() => {
-      const el = this.more()?.nativeElement;
-      this.observer?.disconnect();
-      if (!el || !this.browser) return;
-      this.observer = new IntersectionObserver(es => es.some(e => e.isIntersecting) && this.limit.update(n => n + PAGE), { rootMargin: '400px' });
-      this.observer.observe(el);
-    });
-
     afterNextRender(() => {
       if (this.f().sort === 'distance') this.locate();
       setTimeout(() => this.tour.startOnce('search', SEARCH_TOUR, 0), 1600);
@@ -355,7 +347,7 @@ export class SearchComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.observer?.disconnect();
+    if (this.typeTimer) clearTimeout(this.typeTimer);
     if (this.urlTimer) clearTimeout(this.urlTimer);
   }
 
@@ -363,6 +355,18 @@ export class SearchComponent implements OnDestroy {
     this.f.update(f => ({ ...f, ...p }));
     this.limit.set(PAGE);
     this.syncUrl();
+  }
+
+  /** Typing waits for a short pause before searching all listings again, so keys never lag. */
+  typed(p: Partial<SearchFilters>): void {
+    this.pendingTyped = { ...this.pendingTyped, ...p };
+    if (this.typeTimer) clearTimeout(this.typeTimer);
+    this.typeTimer = setTimeout(() => {
+      this.typeTimer = null;
+      const next = this.pendingTyped;
+      this.pendingTyped = {};
+      this.patch(next);
+    }, 200);
   }
 
   toggle(key: 'categories' | 'languages' | 'dietary' | 'services' | 'price', value: string): void {
@@ -376,6 +380,9 @@ export class SearchComponent implements OnDestroy {
   }
 
   clear(): void {
+    if (this.typeTimer) clearTimeout(this.typeTimer);
+    this.typeTimer = null;
+    this.pendingTyped = {};
     this.f.set({ ...EMPTY_FILTERS });
     this.limit.set(PAGE);
     this.syncUrl();
