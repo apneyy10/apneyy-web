@@ -4,9 +4,9 @@
 
 @layer base {
   :root {
-    --brand: #e00000;
-    --brand-ink: #a80000;
-    --saffron: #ff4d4d;
+    --brand: #a3242f;
+    --brand-ink: #7d1a23;
+    --saffron: #c2414c;
     --paper: #fbfaf7;
     --ink: #1c1a17;
     --ink-2: #4a4640;
@@ -132,7 +132,7 @@
 
 /* Decorative jaali-style dot pattern */
 .bg-motif {
-  background-image: radial-gradient(rgba(224, 0, 0, 0.16) 1.2px, transparent 1.2px), radial-gradient(rgba(232, 135, 30, 0.14) 1.2px, transparent 1.2px);
+  background-image: radial-gradient(rgba(163, 36, 47, 0.16) 1.2px, transparent 1.2px), radial-gradient(rgba(232, 135, 30, 0.14) 1.2px, transparent 1.2px);
   background-size: 22px 22px;
   background-position: 0 0, 11px 11px;
 }
