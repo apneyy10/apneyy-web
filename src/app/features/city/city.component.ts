@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, map, switchMap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { CategoryService } from '../../core/data/category.service';
@@ -11,11 +11,14 @@ import { categoryPlural, cityCategoryIndexable } from '../../core/seo/category-n
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
+import { LoadMoreDirective } from '../../core/ui/load-more.directive';
+
+const PAGE = 24;
 
 @Component({
   selector: 'app-city',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent, LoadMoreDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden bg-ink text-white">
@@ -51,12 +54,17 @@ import { IconComponent } from '../../shared/icon.component';
         </div>
       }
       <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        @for (e of list(); track e.id; let i = $index) {
+        @for (e of list().slice(0, limit()); track e.id; let i = $index) {
           <app-business-card [entry]="e" [appReveal]="i % 3" />
         } @empty {
           <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
         }
       </div>
+      @if (list().length > limit()) {
+        <div class="mt-10 text-center" (appLoadMore)="more()">
+          <button type="button" class="apneyy-btn-outline" (click)="more()">Show more ({{ list().length - limit() }} left)</button>
+        </div>
+      }
       <div class="mt-10 text-center">
         <a routerLink="/search" [queryParams]="searchParams()" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
       </div>
@@ -71,6 +79,8 @@ export class CityComponent {
 
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   readonly cat = computed(() => this.params().get('category') ?? '');
+  /** Cards drawn so far; more are added as the shopper scrolls. */
+  readonly limit = signal(PAGE);
   readonly data = toSignal<CityData | null>(
     this.route.paramMap.pipe(
       map(p => ({ state: p.get('state') ?? '', city: p.get('city') ?? '' })),
@@ -98,7 +108,13 @@ export class CityComponent {
     return (this.params().get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
+  more(): void {
+    this.limit.update(n => n + PAGE);
+  }
+
   constructor() {
+    // Another city or category starts from the first 24 cards again.
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.limit.set(PAGE));
     effect(() => {
       const d = this.data();
       const cat = this.cat();

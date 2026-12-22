@@ -8,6 +8,7 @@ import {
   CitySummary,
   CityData,
   DirectoryData,
+  DirectoryEntry,
   HomeData,
 } from '../models/directory.model';
 
@@ -54,6 +55,14 @@ export class DataService {
 
   category(id: string) {
     return this.get<CategoryData>(`category/${encodeURIComponent(id)}.json`, d => ({ ...d, entries: expandEntries(d.entries) }));
+  }
+
+  /** One later chunk of a big category (n >= 2). Not cached here: the page keeps what it loaded. */
+  categoryPage(id: string, n: number) {
+    return this.http.get<{ entries: Partial<DirectoryEntry>[] }>(`/data/category/${encodeURIComponent(id)}/${n}.json`).pipe(
+      map(d => expandEntries(d?.entries ?? [])),
+      catchError(() => of([] as DirectoryEntry[]))
+    );
   }
 
   city(state: string, city: string) {
