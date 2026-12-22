@@ -1,3 +1,4 @@
+import { countryOf } from '../../core/constants/geography.constant';
 import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -137,7 +138,7 @@ export class EventDetailComponent {
 
   addToCalendar(e: CommunityEvent): void {
     if (!this.browser) return;
-    const blob = new Blob([toIcs(e, this.seo.absolute(`/events/${e.id}`))], { type: 'text/calendar' });
+    const blob = new Blob([toIcs(e, this.seo.pageUrl(`/events/${e.id}`))], { type: 'text/calendar' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${e.title.replace(/[^\w]+/g, '-').toLowerCase().slice(0, 60) || 'event'}.ics`;
@@ -146,7 +147,7 @@ export class EventDetailComponent {
   }
 
   async share(e: CommunityEvent): Promise<void> {
-    const url = this.seo.absolute(`/events/${e.id}`);
+    const url = this.seo.pageUrl(`/events/${e.id}`);
     try {
       if (navigator.share) await navigator.share({ title: e.title, url });
       else await navigator.clipboard.writeText(url);
@@ -179,7 +180,7 @@ export class EventDetailComponent {
         location: {
           '@type': 'Place',
           name: e.venue.name,
-          address: { '@type': 'PostalAddress', streetAddress: e.venue.line1 || undefined, addressLocality: e.venue.city, addressRegion: e.venue.state, postalCode: e.venue.postalCode || undefined, addressCountry: 'US' },
+          address: { '@type': 'PostalAddress', streetAddress: e.venue.line1 || undefined, addressLocality: e.venue.city, addressRegion: e.venue.state, postalCode: e.venue.postalCode || undefined, addressCountry: countryOf(e.venue.state) },
         },
         organizer: { '@type': 'Organization', name: e.organizer.name, url: e.organizer.website ? this.safeUrl(e.organizer.website) : undefined },
       },

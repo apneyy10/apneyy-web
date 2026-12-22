@@ -7,6 +7,7 @@ export const routes: Routes = [
   { path: 'business/:slug', loadComponent: () => import('./features/business/business.component').then(m => m.BusinessComponent) },
   { path: 'category/:id', loadComponent: () => import('./features/category/category.component').then(m => m.CategoryComponent) },
   { path: 'categories', loadComponent: () => import('./features/category/categories.component').then(m => m.CategoriesComponent) },
+  { path: 'city/:state/:city/:category', loadComponent: () => import('./features/city/city.component').then(m => m.CityComponent) },
   { path: 'city/:state/:city', loadComponent: () => import('./features/city/city.component').then(m => m.CityComponent) },
   { path: 'cities', loadComponent: () => import('./features/city/cities.component').then(m => m.CitiesComponent) },
   { path: 'events', loadComponent: () => import('./features/events/events.component').then(m => m.EventsComponent) },

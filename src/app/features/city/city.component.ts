@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { map, switchMap, tap } from 'rxjs';
+import { distinctUntilChanged, map, switchMap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
 import { stateName } from '../../core/constants/geography.constant';
+import { categoryPlural, cityCategoryIndexable } from '../../core/seo/category-names';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
@@ -24,18 +25,31 @@ const PAGE = 24;
       <div class="bg-motif absolute inset-0 opacity-20"></div>
       <div class="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand/50 blur-3xl"></div>
       <div class="apneyy-container relative py-14">
-        <nav class="text-xs text-white/60" aria-label="Breadcrumb"><a routerLink="/" class="hover:text-white">Home</a> / <a routerLink="/cities" class="hover:text-white">Cities</a> / {{ title() }}</nav>
-        <h1 class="mt-3 animate-fade-up font-display text-4xl font-bold tracking-tight sm:text-5xl">Businesses in {{ title() }}</h1>
-        <p class="mt-3 text-white/75">{{ data()?.entries?.length ?? 0 }} places in {{ title() }}, {{ fullState() }}: food, shopping, services and community.</p>
+        <nav class="text-xs text-white/60" aria-label="Breadcrumb">
+          <a routerLink="/" class="hover:text-white">Home</a> / <a routerLink="/cities" class="hover:text-white">Cities</a> /
+          @if (cat()) {
+            <a [routerLink]="cityLink()" class="hover:text-white">{{ title() }}</a> / {{ catPlural() }}
+          } @else {
+            {{ title() }}
+          }
+        </nav>
+        <h1 class="mt-3 animate-fade-up font-display text-4xl font-bold tracking-tight sm:text-5xl">{{ cat() ? catPlural() : 'Businesses' }} in {{ title() }}</h1>
+        <p class="mt-3 text-white/75">
+          @if (cat()) {
+            {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}, checked by our team.
+          } @else {
+            {{ data()?.entries?.length ?? 0 }} places in {{ title() }}, {{ fullState() }}: food, shopping, services and community.
+          }
+        </p>
       </div>
     </section>
 
     <div class="apneyy-container py-8">
       @if (cats().length > 1) {
         <div class="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1">
-          <button type="button" class="apneyy-chip" [attr.aria-pressed]="cat() === ''" (click)="pickCat('')">All</button>
+          <a class="apneyy-chip shrink-0" [routerLink]="cityLink()" [attr.aria-current]="cat() === '' ? 'page' : null" [attr.aria-pressed]="cat() === ''">All</a>
           @for (c of cats(); track c.id) {
-            <button type="button" class="apneyy-chip" [attr.aria-pressed]="cat() === c.id" (click)="pickCat(c.id)"><app-icon [name]="c.icon" /> {{ c.label }} <span class="text-ink-4">{{ c.count }}</span></button>
+            <a class="apneyy-chip shrink-0" [routerLink]="cityLink() + '/' + c.id" [attr.aria-current]="cat() === c.id ? 'page' : null" [attr.aria-pressed]="cat() === c.id"><app-icon [name]="c.icon" /> {{ c.label }} <span class="text-ink-4">{{ c.count }}</span></a>
           }
         </div>
       }
@@ -52,7 +66,7 @@ const PAGE = 24;
         </div>
       }
       <div class="mt-10 text-center">
-        <a routerLink="/search" [queryParams]="{ where: title() + ', ' + (data()?.state ?? '') }" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
+        <a routerLink="/search" [queryParams]="searchParams()" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
       </div>
     </div>
   `,
@@ -63,46 +77,79 @@ export class CityComponent {
   private readonly catSvc = inject(CategoryService);
   private readonly seo = inject(SeoService);
 
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  readonly cat = computed(() => this.params().get('category') ?? '');
+  /** Cards drawn so far; more are added as the shopper scrolls. */
+  readonly limit = signal(PAGE);
   readonly data = toSignal<CityData | null>(
     this.route.paramMap.pipe(
       map(p => ({ state: p.get('state') ?? '', city: p.get('city') ?? '' })),
-      switchMap(p => this.dataSvc.city(p.state, p.city)),
-      tap(d => this.setSeo(d))
+      distinctUntilChanged((a, b) => a.state === b.state && a.city === b.city),
+      switchMap(p => this.dataSvc.city(p.state, p.city))
     ),
     { initialValue: null }
   );
-  readonly cat = signal('');
-  readonly limit = signal(PAGE);
   readonly title = computed(() => this.data()?.city ?? this.prettyCity());
-  readonly fullState = computed(() => stateName(this.data()?.state ?? this.route.snapshot.paramMap.get('state') ?? ''));
+  readonly fullState = computed(() => stateName(this.data()?.state ?? this.params().get('state') ?? ''));
   readonly cats = computed(() =>
     Object.entries(this.data()?.categoryCounts ?? {})
       .map(([id, count]) => ({ id, count, label: this.catSvc.label(id), icon: this.catSvc.icon(id) }))
       .sort((a, b) => b.count - a.count)
   );
+  readonly catPlural = computed(() => categoryPlural(this.cat(), this.catSvc.label(this.cat())));
+  readonly cityLink = computed(() => `/city/${(this.params().get('state') ?? '').toLowerCase()}/${this.params().get('city') ?? ''}`);
+  readonly searchParams = computed(() => {
+    const where = this.title() + ', ' + (this.data()?.state ?? '');
+    return this.cat() ? { where, cat: this.cat() } : { where };
+  });
   readonly list = computed(() => (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat())));
 
-  constructor() {
-    // Another city starts from "All" and the first 24 cards again.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.pickCat(''));
-  }
-
-  pickCat(id: string): void {
-    this.cat.set(id);
-    this.limit.set(PAGE);
+  private prettyCity(): string {
+    return (this.params().get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
   more(): void {
     this.limit.update(n => n + PAGE);
   }
 
-  private prettyCity(): string {
-    return (this.route.snapshot.paramMap.get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  constructor() {
+    // Another city or category starts from the first 24 cards again.
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.limit.set(PAGE));
+    effect(() => {
+      const d = this.data();
+      const cat = this.cat();
+      untracked(() => this.setSeo(d, cat));
+    });
   }
 
-  private setSeo(d: CityData | null): void {
+  private setSeo(d: CityData | null, cat: string): void {
     const city = d?.city ?? this.prettyCity();
-    const state = d?.state ?? (this.route.snapshot.paramMap.get('state') ?? '').toUpperCase();
+    const state = d?.state ?? (this.params().get('state') ?? '').toUpperCase();
+    const base = this.cityLink();
+    const crumbs = [{ name: 'Home', path: '/' }, { name: 'Cities', path: '/cities' }, { name: `${city}, ${state}`, path: base }];
+    if (cat) {
+      const plural = this.catPlural();
+      const n = this.list().length;
+      const known = !!d && !!d.categoryCounts?.[cat];
+      this.seo.set({
+        title: `${plural} in ${city}, ${state}`,
+        description: `${n} ${plural.toLowerCase()} in ${city}, ${stateName(state)}, checked by the Apneyy team. Hours, phone numbers, directions and reviews.`,
+        path: `${base}/${cat}`,
+        noindex: !known || !cityCategoryIndexable(n, Object.keys(d.categoryCounts ?? {}).length),
+        jsonLd: [
+          this.seo.breadcrumbs([...crumbs, { name: plural, path: `${base}/${cat}` }]),
+          ...(n
+            ? [{
+                '@context': 'https://schema.org',
+                '@type': 'ItemList',
+                name: `${plural} in ${city}, ${state}`,
+                itemListElement: this.list().slice(0, 30).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
+              }]
+            : []),
+        ],
+      });
+      return;
+    }
     const top = Object.entries(d?.categoryCounts ?? {})
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
@@ -111,9 +158,9 @@ export class CityComponent {
     this.seo.set({
       title: `Businesses in ${city}, ${state}`,
       description: `${d?.entries.length ?? 0} businesses in ${city}, ${stateName(state)}${top ? ': ' + top + ' and more' : ''}. Hours, directions and reviews on Apneyy.`,
-      path: `/city/${state.toLowerCase()}/${this.route.snapshot.paramMap.get('city')}`,
+      path: base,
       noindex: !d || !d.entries.length,
-      jsonLd: this.seo.breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Cities', path: '/cities' }, { name: `${city}, ${state}`, path: `/city/${d?.key ?? ''}` }]),
+      jsonLd: this.seo.breadcrumbs(crumbs),
     });
   }
 }

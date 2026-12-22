@@ -13,6 +13,8 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { isOpenNow } from '../../core/util/hours.util';
 import { IconComponent } from '../../shared/icon.component';
 import { PhotoComponent } from '../../shared/photo.component';
+import { categoryPlural } from '../../core/seo/category-names';
+import { COVERAGE } from '../../core/seo/coverage';
 
 const PAGE = 24;
 
@@ -31,15 +33,14 @@ const PAGE = 24;
         <div class="mt-3 flex items-center gap-4">
           <span class="grid h-16 w-16 shrink-0 animate-scale-in place-items-center rounded-2xl bg-white text-3xl text-brand shadow-card"><app-icon [name]="icon()" /></span>
           <div>
-            <h1 class="animate-fade-up font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ label() }} in the US</h1>
+            <h1 class="animate-fade-up font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ plural() }} in {{ coverage }}</h1>
             <p class="mt-1 text-ink-2">{{ count() }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy, checked by our team.</p>
           </div>
         </div>
         @if (data()?.cities?.length) {
           <div class="mt-6 flex flex-wrap gap-2">
-            <button type="button" class="apneyy-chip !py-1.5" [attr.aria-pressed]="city() === ''" (click)="pickCity('')">All cities</button>
             @for (c of data()!.cities.slice(0, 12); track c.key) {
-              <button type="button" class="apneyy-chip !py-1.5" [attr.aria-pressed]="city() === c.key" (click)="pickCity(c.key)">{{ c.city }}, {{ c.state }} <span class="text-ink-4">{{ c.count }}</span></button>
+              <a class="apneyy-chip !py-1.5" [routerLink]="'/city/' + c.key + '/' + id()">{{ c.city }}, {{ c.state }} <span class="text-ink-4">{{ c.count }}</span></a>
             }
           </div>
         }
@@ -64,7 +65,7 @@ const PAGE = 24;
             <button type="button" class="apneyy-btn-outline" [disabled]="fetching()" (click)="more()">{{ fetching() ? 'Loading…' : 'Show more' }}</button>
           </div>
         }
-      } @else if (hasMore() || cityLoading()) {
+      } @else if (hasMore()) {
         <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" (appLoadMore)="more()">
           @for (i of [1, 2, 3]; track i) { <app-card-skeleton /> }
         </div>
@@ -95,7 +96,6 @@ export class CategoryComponent {
     ),
     { initialValue: null }
   );
-  readonly city = signal('');
   readonly openNow = signal(false);
   readonly limit = signal(PAGE);
 
@@ -104,21 +104,16 @@ export class CategoryComponent {
   private readonly loadedPages = signal(1);
   readonly fetching = signal(false);
   private fetchSub: Subscription | null = null;
-  /** With a city picked, the city's own file has every listing there, so no paging is needed. */
-  private readonly cityEntries = signal<DirectoryEntry[] | null>(null);
-  readonly cityLoading = computed(() => !!this.city() && this.cityEntries() === null);
-  private citySub: Subscription | null = null;
 
+  readonly coverage = COVERAGE;
   readonly label = computed(() => this.cats.label(this.id()));
+  readonly plural = computed(() => categoryPlural(this.id(), this.label()));
   readonly icon = computed(() => this.cats.icon(this.id()));
   readonly image = computed(() => this.cats.image(this.id()));
   readonly count = computed(() => this.data()?.total ?? this.data()?.entries.length ?? 0);
-  private readonly morePages = computed(() => !this.city() && this.loadedPages() < (this.data()?.pages ?? 1));
+  private readonly morePages = computed(() => this.loadedPages() < (this.data()?.pages ?? 1));
   readonly list = computed(() => {
-    const id = this.id();
-    let l: DirectoryEntry[];
-    if (this.city()) l = (this.cityEntries() ?? []).filter(e => e.category === id || (e.extraCategories ?? []).includes(id));
-    else l = [...(this.data()?.entries ?? []), ...this.extra()];
+    let l = [...(this.data()?.entries ?? []), ...this.extra()];
     if (this.openNow()) l = l.filter(e => isOpenNow(e.hours, e.timezone) === true);
     return l;
   });
@@ -128,12 +123,9 @@ export class CategoryComponent {
     // A new category starts from its first chunk again.
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => {
       this.fetchSub?.unsubscribe();
-      this.citySub?.unsubscribe();
       this.extra.set([]);
       this.loadedPages.set(1);
       this.fetching.set(false);
-      this.city.set('');
-      this.cityEntries.set(null);
       this.limit.set(PAGE);
     });
   }
@@ -164,23 +156,14 @@ export class CategoryComponent {
       });
   }
 
-  pickCity(key: string): void {
-    this.city.set(key);
-    this.limit.set(PAGE);
-    this.citySub?.unsubscribe();
-    this.cityEntries.set(null);
-    if (!key) return;
-    const [state, city] = key.split('/');
-    this.citySub = this.dataSvc.city(state, city).subscribe(d => this.cityEntries.set(d?.entries ?? []));
-  }
-
   private setSeo(id: string, d?: CategoryData | null): void {
     const label = this.cats.label(id);
+    const plural = categoryPlural(id, label);
     const n = d?.total ?? d?.entries.length ?? 0;
     const top = (d?.cities ?? []).slice(0, 3).map(c => c.city).join(', ');
     this.seo.set({
-      title: `${label} near you`,
-      description: `Find ${n ? n + ' ' : ''}${label.toLowerCase()} across the US${top ? ', including ' + top : ''}. Hours, phone numbers, directions and reviews on Apneyy.`,
+      title: `${plural} near you`,
+      description: `Find ${n ? n.toLocaleString('en-US') + ' ' : ''}${plural.toLowerCase()} across ${COVERAGE}${top ? ', including in ' + top : ''}. Hours, phone numbers, directions and reviews on Apneyy.`,
       path: `/category/${id}`,
       noindex: !!d && n === 0,
       jsonLd: [
@@ -189,8 +172,8 @@ export class CategoryComponent {
           ? [{
               '@context': 'https://schema.org',
               '@type': 'ItemList',
-              name: label,
-              itemListElement: d.entries.slice(0, 30).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.absolute(`/business/${e.slug}`), name: e.name })),
+              name: plural,
+              itemListElement: d.entries.slice(0, 30).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
             }]
           : []),
       ],

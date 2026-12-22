@@ -15,11 +15,12 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../shared/icon.component';
 import { PhotoComponent } from '../../shared/photo.component';
+import { COVERAGE, HAS_CANADA } from '../../core/seo/coverage';
 
 const ROTATING = ['biryani', 'a mehndi artist', 'a gurdwara', 'fresh paneer', 'a Bollywood DJ', 'masala chai', 'a saree shop', 'a pandit ji'];
 
 const FAQ = [
-  { q: 'What is Apneyy?', a: 'Apneyy (“our own”) is a free directory of businesses across the US that feel like home: restaurants, grocers, salons, wedding pros, temples, gurdwaras, services and more.' },
+  { q: 'What is Apneyy?', a: `Apneyy (“our own”) is a free directory of businesses across ${COVERAGE} that feel like home: restaurants, grocers, salons, wedding pros, temples, gurdwaras, services and more.` },
   { q: 'Which businesses can be listed?', a: 'Any US business that is community-owned, sells food or products from back home, speaks our languages, or serves the community. Every listing is checked by our team before it goes live.' },
   { q: 'Is Apneyy free?', a: 'Yes. Searching is free for everyone, and businesses can list themselves for free.' },
   { q: 'How do I find places that speak my language?', a: 'Use the language filter on the search page, or tap a language on the home page, to find businesses where staff speak Hindi, Punjabi, Urdu, Bengali, Gujarati, Tamil, Telugu, Nepali and more.' },
@@ -60,7 +61,7 @@ const FAQ = [
         </h1>
         @if (features().homeSubtitle) {
           <p class="mx-auto mt-6 max-w-2xl animate-fade-up text-lg leading-relaxed text-ink-2 [animation-delay:160ms]">
-            Restaurants, grocers, salons, wedding pros, temples and everyday services across the US. Checked by our team, free for everyone.
+            Restaurants, grocers, salons, wedding pros, temples and everyday services across {{ coverage }}. Checked by our team, free for everyone.
           </p>
         }
         <div class="relative z-30 mx-auto mt-9 max-w-3xl animate-fade-up text-left [animation-delay:240ms]" data-tour="search">
@@ -274,6 +275,7 @@ const FAQ = [
   `,
 })
 export class HomeComponent implements OnDestroy {
+  readonly coverage = COVERAGE;
   private readonly data = inject(DataService);
   readonly cats = inject(CategoryService);
   private readonly seo = inject(SeoService);
@@ -338,7 +340,7 @@ export class HomeComponent implements OnDestroy {
     this.seo.set({
       title: 'Apneyy · Restaurants, shops & services near you',
       description:
-        'Discover restaurants, grocery stores, salons, wedding vendors, temples, gurdwaras and services across the US. Verified listings, searchable by language, diet and city.',
+        `Discover restaurants, grocery stores, salons, wedding vendors, temples, gurdwaras and services across ${COVERAGE}. Verified listings, searchable by language, diet and city.`,
       path: '/',
       jsonLd: [
         {
@@ -348,7 +350,7 @@ export class HomeComponent implements OnDestroy {
           url: this.seo.siteUrl + '/',
           potentialAction: {
             '@type': 'SearchAction',
-            target: { '@type': 'EntryPoint', urlTemplate: this.seo.siteUrl + '/search?q={search_term_string}' },
+            target: { '@type': 'EntryPoint', urlTemplate: this.seo.siteUrl + '/search/?q={search_term_string}' },
             'query-input': 'required name=search_term_string',
           },
         },
@@ -359,6 +361,7 @@ export class HomeComponent implements OnDestroy {
           url: this.seo.siteUrl + '/',
           logo: this.seo.siteUrl + '/icon-512.png',
           email: environment.supportEmail,
+          areaServed: HAS_CANADA ? [{ '@type': 'Country', name: 'United States' }, { '@type': 'Country', name: 'Canada' }] : { '@type': 'Country', name: 'United States' },
         },
         // FAQ rich results only while the FAQ is on the page (Google wants them to match).
         ...(this.features().homeFaq

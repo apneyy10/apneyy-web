@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { SITE } from '../../../environments/site.generated';
+import { HAS_CANADA } from './coverage';
 
 export interface PageMeta {
   title: string;
@@ -26,7 +27,7 @@ export class SeoService {
 
   set(p: PageMeta): void {
     const fullTitle = p.title.includes('Apneyy') ? p.title : `${p.title} · Apneyy`;
-    const url = this.siteUrl + (p.path === '/' ? '/' : p.path.replace(/\/+$/, ''));
+    const url = this.pageUrl(p.path);
     const image = p.image ? (p.image.startsWith('http') ? p.image : this.siteUrl + p.image) : this.siteUrl + DEFAULT_IMAGE;
     const description = p.description.length > 160 ? p.description.slice(0, 157).replace(/\s+\S*$/, '') + '…' : p.description;
 
@@ -40,6 +41,7 @@ export class SeoService {
     this.tag('property', 'og:image', image);
     this.tag('property', 'og:site_name', 'Apneyy');
     this.tag('property', 'og:locale', 'en_US');
+    if (HAS_CANADA) this.tag('property', 'og:locale:alternate', 'en_CA');
     this.tag('name', 'twitter:card', 'summary_large_image');
     this.tag('name', 'twitter:title', fullTitle);
     this.tag('name', 'twitter:description', description);
@@ -48,15 +50,26 @@ export class SeoService {
     this.jsonLd(p.jsonLd);
   }
 
+  /** Absolute URL of a file (image, ics). */
   absolute(path: string): string {
     return this.siteUrl + path;
+  }
+
+  /**
+   * Absolute URL of a page, with the trailing slash the host serves it at
+   * (Amplify answers /about with a 301 to /about/), so canonicals, sitemap
+   * entries and structured data never point at a redirect.
+   */
+  pageUrl(path: string): string {
+    const clean = path.split(/[?#]/)[0].replace(/\/+$/, '');
+    return this.siteUrl + (clean ? clean + '/' : '/');
   }
 
   breadcrumbs(items: { name: string; path: string }[]): object {
     return {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
-      itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: this.siteUrl + it.path })),
+      itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: this.pageUrl(it.path) })),
     };
   }
 
