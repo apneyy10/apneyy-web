@@ -1,0 +1,54 @@
+/**
+ * Plural, search-style names for category pages ("Restaurants in Edison, NJ").
+ * Categories added later in the admin catalog fall back to their own label.
+ */
+const PLURALS: Record<string, string> = {
+  restaurant: 'Restaurants',
+  quick_service: 'Takeout & quick service',
+  sweets_mithai: 'Sweet shops & snacks',
+  bakery_cafe: 'Bakeries & chai cafés',
+  food_truck: 'Food trucks',
+  catering: 'Caterers',
+  tiffin_service: 'Tiffin services',
+  grocery_store: 'Grocery stores',
+  paan_shop: 'Paan shops',
+  clothing_store: 'Clothing & ethnic wear stores',
+  jewelry_store: 'Jewelry stores',
+  pooja_samagri: 'Pooja & spiritual goods stores',
+  books_media: 'Books, music & gift shops',
+  home_decor: 'Home & décor stores',
+  beauty_salon: 'Beauty salons',
+  barber_shop: 'Barber shops',
+  mehndi_artist: 'Mehndi & henna artists',
+  tailoring: 'Tailors & alterations',
+  event_planner: 'Event & wedding planners',
+  photography: 'Photographers',
+  videography: 'Videographers',
+  dj_music: 'DJs, dhol & music',
+  banquet_hall: 'Banquet & party halls',
+  dance_studio: 'Dance & music classes',
+  travel_agent: 'Travel agents',
+  courier_delivery: 'Courier & parcel services',
+  money_transfer: 'Money transfer & forex',
+  laundry: 'Laundry & dry cleaners',
+  auto_truck: 'Auto & truck repair shops',
+  fitness_yoga: 'Yoga & fitness studios',
+  other_service: 'Local businesses',
+  temple: 'Temples',
+  gurdwara: 'Gurdwaras',
+  pooja_services: 'Pandits & pooja services',
+  community_org: 'Community organizations',
+};
+
+export function categoryPlural(id: string, label: string): string {
+  return PLURALS[id] ?? label;
+}
+
+/**
+ * A city + category page is worth indexing when it lists at least two places
+ * and the city has more than one category (otherwise it repeats the city page).
+ * scripts/build-data.mjs applies the same rule to the sitemap and prerendering.
+ */
+export function cityCategoryIndexable(count: number, cityCategoryCount: number): boolean {
+  return count >= 2 && cityCategoryCount >= 2;
+}

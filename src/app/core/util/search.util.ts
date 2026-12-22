@@ -1,7 +1,7 @@
 import { DirectoryEntry } from '../models/directory.model';
 import { isOpenNow } from './hours.util';
 import { distanceMiles, fold } from './text.util';
-import { US_STATES } from '../constants/geography.constant';
+import { CA_PROVINCES, US_STATES, stateName } from '../constants/geography.constant';
 
 export type SortKey = 'relevance' | 'newest' | 'name' | 'distance';
 
@@ -53,7 +53,7 @@ function hay(e: DirectoryEntry, ctx: SearchContext) {
   if (!h) {
     const name = fold(`${e.name} ${e.nameNative}`);
     const all = fold(
-      [name, ctx.categoryLabel(e.category), e.city, e.state, US_STATES[e.state] ?? '', e.postalCode, e.summary, ...e.tags, ...e.languages, ...e.cuisines.map(c => c.replace(/_/g, ' '))].join(' | ')
+      [name, ctx.categoryLabel(e.category), e.city, e.state, stateName(e.state), e.postalCode, e.summary, ...e.tags, ...e.languages, ...e.cuisines.map(c => c.replace(/_/g, ' '))].join(' | ')
     );
     // Leading space, and punctuation turned into spaces, so " word" finds the start of any word.
     h = { name, all: ' ' + all.replace(/[^\p{L}\p{N}|]+/gu, ' ') };
@@ -63,8 +63,8 @@ function hay(e: DirectoryEntry, ctx: SearchContext) {
 }
 
 /** Folded state name -> code, e.g. "new jersey" -> "nj". */
-const STATE_BY_NAME: Record<string, string> = Object.fromEntries(Object.entries(US_STATES).map(([code, name]) => [fold(name), code.toLowerCase()]));
-const STATE_CODES = new Set(Object.keys(US_STATES).map(c => c.toLowerCase()));
+const STATE_BY_NAME: Record<string, string> = Object.fromEntries(Object.entries({ ...US_STATES, ...CA_PROVINCES }).map(([code, name]) => [fold(name), code.toLowerCase()]));
+const STATE_CODES = new Set(Object.keys({ ...US_STATES, ...CA_PROVINCES }).map(c => c.toLowerCase()));
 
 /** Turns "Edison NJ", "Edison, New Jersey", "Texas" or "TX" into a city part and a state code. */
 export function parseWhere(where: string): { city: string; state: string; zip: string } {

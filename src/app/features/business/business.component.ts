@@ -14,7 +14,7 @@ import { fetchLiveBusiness } from '../../core/data/live-business';
 import { DirectoryEntry, PublicBusiness } from '../../core/models/directory.model';
 import { AMENITIES, CONNECTIONS, CUISINES, DIETARY, ORDERING_PLATFORMS, SCHEMA_TYPES, SERVICES, labelFor } from '../../core/constants/listing-options.constant';
 import { WEEKDAYS, formatRanges, isOpenNow, statusLine, todayKey } from '../../core/util/hours.util';
-import { stateName } from '../../core/constants/geography.constant';
+import { stateName, countryOf } from '../../core/constants/geography.constant';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { CoverComponent } from '../../shared/cover.component';
 import { SaveButtonComponent } from '../../shared/save-button.component';
@@ -454,7 +454,7 @@ export class BusinessComponent {
   async share(): Promise<void> {
     const b = this.b();
     if (!b) return;
-    const url = this.seo.absolute(`/business/${b.slug}`);
+    const url = this.seo.pageUrl(`/business/${b.slug}`);
     try {
       if (navigator.share) await navigator.share({ title: b.name, text: `${b.name} on Apneyy`, url });
       else {
@@ -502,9 +502,9 @@ export class BusinessComponent {
     const s: Record<string, unknown> = {
       '@context': 'https://schema.org',
       '@type': SCHEMA_TYPES[b.category] ?? 'LocalBusiness',
-      '@id': this.seo.absolute(`/business/${b.slug}`),
+      '@id': this.seo.pageUrl(`/business/${b.slug}`),
       name: b.name,
-      url: this.seo.absolute(`/business/${b.slug}`),
+      url: this.seo.pageUrl(`/business/${b.slug}`),
       description: b.description || undefined,
       telephone: b.phone || undefined,
       email: b.email || undefined,
@@ -517,7 +517,7 @@ export class BusinessComponent {
         addressLocality: b.address.city,
         addressRegion: b.address.state,
         postalCode: b.address.postalCode,
-        addressCountry: 'US',
+        addressCountry: countryOf(b.address.state),
       },
       knowsLanguage: b.languages.length ? b.languages : undefined,
       paymentAccepted: b.paymentMethods.length ? b.paymentMethods.join(', ') : undefined,
