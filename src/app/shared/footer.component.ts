@@ -61,6 +61,7 @@ import { COVERAGE } from '../core/seo/coverage';
           <p>© {{ year }} Apneyy. Made with <app-icon name="heart" class="text-brand" /><span class="sr-only">love</span> for our community.</p>
           <p>Listings are shared by business owners and checked by our team.</p>
         </div>
+        <p class="apneyy-container pb-6 text-xs text-white/50">Business data includes Foursquare OS Places, © Foursquare Labs, Inc., Apache License 2.0. <a routerLink="/data-sources" class="underline hover:text-white">Data Sources</a></p>
       </div>
     </footer>
   `,

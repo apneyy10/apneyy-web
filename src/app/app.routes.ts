@@ -28,6 +28,7 @@ export const routes: Routes = [
   { path: 'refund-policy', data: { kind: 'refund' }, loadComponent: () => import('./features/pages/legal.component').then(m => m.LegalComponent) },
   { path: 'copyright', data: { kind: 'copyright' }, loadComponent: () => import('./features/pages/legal.component').then(m => m.LegalComponent) },
   { path: 'grievance', data: { kind: 'grievance' }, loadComponent: () => import('./features/pages/legal.component').then(m => m.LegalComponent) },
+  { path: 'data-sources', data: { kind: 'data-sources' }, loadComponent: () => import('./features/pages/legal.component').then(m => m.LegalComponent) },
   { path: 'terms-and-conditions', redirectTo: 'terms' },
   { path: '**', loadComponent: () => import('./features/pages/not-found.component').then(m => m.NotFoundComponent) },
 ];

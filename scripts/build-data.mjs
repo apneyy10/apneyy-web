@@ -604,7 +604,7 @@ async function main() {
   const page = p => (p === '/' ? '/' : p.replace(/\/+$/, '') + '/');
   const day = t => (t ? new Date(t).toISOString().slice(0, 10) : today);
   const sitemaps = {
-    pages: ['/', '/search', '/categories', '/cities', '/events', '/about', '/terms', '/privacy', '/review-guidelines', '/business-terms'].map(loc => ({ loc })),
+    pages: ['/', '/search', '/categories', '/cities', '/events', '/about', '/terms', '/privacy', '/review-guidelines', '/business-terms', '/data-sources'].map(loc => ({ loc })),
     places: [],
     events: [],
     businesses: [],

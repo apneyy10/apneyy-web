@@ -26,7 +26,7 @@ import { LEGAL_DOCS, LegalKind, legalDoc, parseLegal } from './legal-content';
       </nav>
       <article class="max-w-3xl">
         <h1 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ doc.title }}</h1>
-        <p class="mt-2 text-sm text-ink-3">Last Updated: {{ doc.updated }}</p>
+        @if (doc.updated) { <p class="mt-2 text-sm text-ink-3">Last Updated: {{ doc.updated }}</p> }
         <div class="mt-8 space-y-4 leading-relaxed text-ink-2">
           @for (b of blocks; track $index) {
             @switch (b.type) {
@@ -37,13 +37,15 @@ import { LEGAL_DOCS, LegalKind, legalDoc, parseLegal } from './legal-content';
                   @for (i of b.items; track $index) { <li>{{ i }}</li> }
                 </ul>
               }
-              @default { <p>{{ b.text }}</p> }
+              @default { <p>@if (b.lead) {<strong class="font-semibold text-ink">{{ b.lead }}</strong>}{{ b.text }}@if (b.url) {<a [href]="b.url" target="_blank" rel="noopener" class="break-words text-brand underline">{{ b.url }}</a>}</p> }
             }
           }
         </div>
-        <p class="mt-10 rounded-2xl bg-sunk px-5 py-4 text-sm text-ink-2">
-          Questions, corrections or requests: email <a [href]="'mailto:' + email" class="font-semibold text-brand underline">{{ email }}</a>.
-        </p>
+        @if (doc.updated) {
+          <p class="mt-10 rounded-2xl bg-sunk px-5 py-4 text-sm text-ink-2">
+            Questions, corrections or requests: email <a [href]="'mailto:' + email" class="font-semibold text-brand underline">{{ email }}</a>.
+          </p>
+        }
       </article>
     </div>
   `,
