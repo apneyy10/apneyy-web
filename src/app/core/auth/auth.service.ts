@@ -1,161 +1,92 @@
-import { Injectable, NgZone, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { firebase } from '../firebase/firebase';
+import { AccountUser, ApiError, ApiService } from '../api/api.service';
 import { Member } from '../models/member.model';
 
-export interface SessionUser {
-  uid: string;
-  displayName: string;
-  email: string;
-  photoURL: string;
-  emailVerified: boolean;
-}
-
-const SIGNED_IN_FLAG = 'apneyy_signed_in';
-
-/** Shopper sign-in. Firebase only loads once someone has signed in or opens a sign-in page. */
+/** Shopper sign-in and profile. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly zone = inject(NgZone);
+  private readonly api = inject(ApiService);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private started: Promise<void> | null = null;
 
-  readonly user = signal<SessionUser | null>(null);
-  readonly member = signal<Member | null>(null);
-  /** False until we know whether someone is signed in. */
+  /** False until we know whether someone is signed in. Prerendered pages are always signed out. */
   readonly ready = signal(false);
+  readonly user = computed<AccountUser | null>(() => (this.ready() ? this.api.user() : null));
+  readonly member = signal<Member | null>(null);
   readonly signedIn = computed(() => !!this.user());
   readonly firstName = computed(() => (this.member()?.displayName || this.user()?.displayName || '').split(' ')[0] || 'there');
+  private readonly uid = computed(() => this.user()?.uid ?? '');
 
-  /** Called at startup: restores a session only if this browser had one. */
-  restore(): void {
-    if (!this.browser) return;
-    let had = false;
-    try {
-      had = localStorage.getItem(SIGNED_IN_FLAG) === '1';
-    } catch {
-      /* storage blocked */
-    }
-    if (had) void this.start();
-    else this.ready.set(true);
+  constructor() {
+    // The profile follows whoever is signed in, also when that changes in another tab.
+    effect(() => {
+      const uid = this.uid();
+      untracked(() => {
+        this.member.set(null);
+        if (uid) void this.loadMember(uid);
+      });
+    });
   }
 
-  /** Loads Firebase and starts listening for auth changes. */
+  /** Called at startup. */
+  restore(): void {
+    void this.start();
+  }
+
+  /** Resolves once the saved sign-in has been restored (or ruled out). */
   start(): Promise<void> {
     if (!this.browser) return Promise.resolve();
-    if (!this.started) {
-      this.started = firebase().then(({ auth, authMod }) => {
-        return new Promise<void>(resolve => {
-          authMod.onAuthStateChanged(auth, u => {
-            this.zone.run(() => {
-              this.user.set(
-                u ? { uid: u.uid, displayName: u.displayName || '', email: u.email || '', photoURL: u.photoURL || '', emailVerified: u.emailVerified } : null
-              );
-              try {
-                if (u) localStorage.setItem(SIGNED_IN_FLAG, '1');
-                else localStorage.removeItem(SIGNED_IN_FLAG);
-              } catch {
-                /* ignore */
-              }
-              if (u) void this.loadMember(u.uid, u.displayName || '', u.email || '', u.photoURL || '');
-              else this.member.set(null);
-              this.ready.set(true);
-              resolve();
-            });
-          });
-        });
-      });
-    }
+    this.started ??= this.api.ready().then(() => this.ready.set(true));
     return this.started;
   }
 
-  /** One read per session; creates the profile on first sign-in. */
-  private async loadMember(uid: string, displayName: string, email: string, photoURL: string): Promise<void> {
-    const { db, fs } = await firebase();
-    const ref = fs.doc(db, 'members', uid);
+  private async loadMember(uid: string): Promise<void> {
+    const u = this.api.user()!;
+    let m: Member;
     try {
-      const snap = await fs.getDoc(ref);
-      if (snap.exists()) {
-        const d = snap.data();
-        this.zone.run(() =>
-          this.member.set({
-            displayName: d['displayName'] || displayName,
-            email: d['email'] || email,
-            photoURL: d['photoURL'] || photoURL,
-            savedIds: Array.isArray(d['savedIds']) ? d['savedIds'] : [],
-            homeCity: d['homeCity'] || '',
-          })
-        );
-      } else {
-        const fresh: Member = { displayName: displayName.slice(0, 80), email: email.slice(0, 254), photoURL: photoURL.slice(0, 500), savedIds: [], homeCity: '' };
-        await fs.setDoc(ref, { ...fresh, createdAt: fs.serverTimestamp(), updatedAt: fs.serverTimestamp() });
-        this.zone.run(() => this.member.set(fresh));
-      }
+      m = await this.api.get<Member>('/me/member');
     } catch (e) {
       console.warn('Profile not loaded', e);
-      this.zone.run(() => this.member.set({ displayName, email, photoURL, savedIds: [], homeCity: '' }));
+      m = { displayName: u.displayName, email: u.email, photoURL: u.photoURL, savedIds: [], homeCity: '' };
     }
+    if (this.uid() === uid) this.member.set(m);
   }
 
   async updateMember(patch: Partial<Pick<Member, 'displayName' | 'homeCity' | 'savedIds'>>): Promise<void> {
-    const u = this.user();
-    if (!u) throw new Error('Not signed in');
-    const { db, fs, auth, authMod } = await firebase();
-    await fs.updateDoc(fs.doc(db, 'members', u.uid), { ...patch, updatedAt: fs.serverTimestamp() });
-    if (patch.displayName && auth.currentUser) await authMod.updateProfile(auth.currentUser, { displayName: patch.displayName });
-    this.member.update(m => (m ? { ...m, ...patch } : m));
-    if (patch.displayName) this.user.update(x => (x ? { ...x, displayName: patch.displayName! } : x));
+    this.member.set(await this.api.patch<Member>('/me/member', patch));
+    // The API keeps the account name in step with the profile.
+    if (patch.displayName) await this.api.reloadUser().catch(() => undefined);
   }
 
   async signIn(email: string, password: string): Promise<void> {
     await this.start();
-    const { auth, authMod } = await firebase();
-    await authMod.signInWithEmailAndPassword(auth, email.trim(), password);
+    await this.api.signIn(email, password);
   }
 
   async signUp(name: string, email: string, password: string): Promise<void> {
     await this.start();
-    const { auth, authMod } = await firebase();
-    const cred = await authMod.createUserWithEmailAndPassword(auth, email.trim(), password);
-    await authMod.updateProfile(cred.user, { displayName: name.trim() });
-    this.user.update(u => (u ? { ...u, displayName: name.trim() } : u));
-    authMod.sendEmailVerification(cred.user).catch(() => undefined);
-    // The auth listener may have created the profile before the name was set.
-    await this.loadMember(cred.user.uid, name.trim(), email.trim(), '');
-    if (this.member() && !this.member()!.displayName) await this.updateMember({ displayName: name.trim() });
-  }
-
-  async signInWithGoogle(): Promise<void> {
-    await this.start();
-    const { auth, authMod } = await firebase();
-    await authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
+    await this.api.signUp({ name: name.trim(), email, password, site: 'web', sendVerification: true });
   }
 
   async resetPassword(email: string): Promise<void> {
-    const { auth, authMod } = await firebase();
-    await authMod.sendPasswordResetEmail(auth, email.trim());
+    await this.api.post('/auth/password/forgot', { email: email.trim(), site: 'web' });
   }
 
   async signOut(): Promise<void> {
-    const { auth, authMod } = await firebase();
-    await authMod.signOut(auth);
+    this.api.signOut();
   }
 }
 
-/** Friendly text for Firebase auth error codes. */
+/** Turns a failed sign-in or signup into a sentence people can act on. */
 export function authErrorMessage(e: unknown): string {
-  const code = (e as { code?: string })?.code ?? '';
-  const map: Record<string, string> = {
-    'auth/invalid-credential': 'That email and password don’t match. Try again or reset your password.',
-    'auth/wrong-password': 'That email and password don’t match. Try again or reset your password.',
-    'auth/user-not-found': 'We couldn’t find an account with that email.',
-    'auth/email-already-in-use': 'An account with this email already exists. Try signing in instead.',
-    'auth/weak-password': 'Please choose a stronger password (at least 8 characters).',
-    'auth/invalid-email': 'That email address doesn’t look right.',
-    'auth/too-many-requests': 'Too many attempts. Please wait a minute and try again.',
-    'auth/popup-closed-by-user': 'The Google window was closed before signing in.',
-    'auth/popup-blocked': 'Your browser blocked the Google pop-up. Allow pop-ups and try again.',
-    'auth/network-request-failed': 'Network problem. Check your connection and try again.',
-  };
-  return map[code] ?? 'Something went wrong. Please try again.';
+  if (!(e instanceof ApiError)) return 'Something went wrong. Please try again.';
+  switch (e.code) {
+    case 'invalid_credentials':
+      return 'That email and password don’t match. Try again or reset your password.';
+    case 'email_in_use':
+      return 'An account with this email already exists. Try signing in instead.';
+    default:
+      return e.message;
+  }
 }

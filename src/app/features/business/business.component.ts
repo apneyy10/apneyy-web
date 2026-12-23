@@ -10,6 +10,7 @@ import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { RecentService } from '../../core/member/recent.service';
 import { ToastService } from '../../core/ui/toast.service';
+import { ApiService } from '../../core/api/api.service';
 import { fetchLiveBusiness } from '../../core/data/live-business';
 import { DirectoryEntry, PublicBusiness } from '../../core/models/directory.model';
 import { AMENITIES, CONNECTIONS, CUISINES, DIETARY, ORDERING_PLATFORMS, SCHEMA_TYPES, SERVICES, labelFor } from '../../core/constants/listing-options.constant';
@@ -324,6 +325,7 @@ export class BusinessComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly data = inject(DataService);
+  private readonly api = inject(ApiService);
   private readonly cats = inject(CategoryService);
   private readonly seo = inject(SeoService);
   private readonly recent = inject(RecentService);
@@ -345,9 +347,9 @@ export class BusinessComponent {
         this.data.business(slug).pipe(
           switchMap((d): Observable<Loaded> => {
             if (d) return of({ state: 'ok', business: d.business, similar: d.similar });
-            // Approved after the last build? Try Firestore (browser only).
+            // Approved after the last build? Ask the API (browser only).
             if (!this.browser) return of({ state: 'missing' });
-            return from(fetchLiveBusiness(slug)).pipe(
+            return from(fetchLiveBusiness(this.api, slug)).pipe(
               map((b): Loaded => (b ? { state: 'ok', business: b, similar: [] } : { state: 'missing' })),
               catchError(() => of<Loaded>({ state: 'missing' }))
             );

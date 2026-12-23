@@ -9,7 +9,7 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { IconComponent } from '../../shared/icon.component';
 
-/** Grid of saved businesses, drawn from the static directory, so viewing costs no Firestore reads. */
+/** Grid of saved businesses, drawn from the static directory. */
 @Component({
   selector: 'app-saved-list',
   standalone: true,

@@ -102,7 +102,7 @@ export class ReviewsComponent {
   readonly busy = signal(false);
   readonly draftRating = signal(0);
   draftText = '';
-  cursor: unknown | null = null;
+  cursor: string | null = null;
 
   constructor() {
     afterNextRender(() => {
@@ -127,12 +127,13 @@ export class ReviewsComponent {
       this.items.set(page.items);
       this.cursor = page.cursor;
       this.state.set('ready');
-      await this.auth.start();
-      if (this.auth.signedIn()) this.mine.set(await this.svc.mine(this.businessId()));
     } catch (e) {
       console.warn('Reviews not loaded', e);
       this.state.set('error');
+      return;
     }
+    await this.auth.start();
+    if (this.auth.signedIn()) this.mine.set(await this.svc.mine(this.businessId()).catch(() => null));
   }
 
   async loadMore(): Promise<void> {
@@ -158,7 +159,7 @@ export class ReviewsComponent {
     if (!this.draftRating()) return;
     this.busy.set(true);
     try {
-      const saved = await this.svc.save(this.businessId(), this.draftRating(), this.draftText, this.mine());
+      const saved = await this.svc.save(this.businessId(), this.draftRating(), this.draftText);
       const isNew = !this.mine();
       this.mine.set(saved);
       this.items.update(list => [saved, ...list.filter(r => r.id !== saved.id)]);

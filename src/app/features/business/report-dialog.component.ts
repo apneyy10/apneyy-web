@@ -65,7 +65,7 @@ export class ReportDialogComponent {
     if (!this.reason) return;
     this.busy.set(true);
     try {
-      await this.reviews.report(this.businessId(), this.businessName(), this.reason, this.details);
+      await this.reviews.report(this.businessId(), this.reason, this.details);
       this.toast.show('Thanks! Our team will take a look.', 'success');
       this.closed.emit();
     } catch {

@@ -1,7 +1,7 @@
 /**
  * Labels for the ids stored on business documents. Mirrors the shared list in
  * apneyy-admin; admins can add categories at runtime (categories/catalog), which
- * CategoryService merges over this list. Ids are stored in Firestore, never rename one.
+ * CategoryService merges over this list. Ids are stored in the database, never rename one.
  */
 
 export interface Option {

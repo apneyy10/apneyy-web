@@ -5,18 +5,15 @@ import { AuthService, authErrorMessage } from '../../core/auth/auth.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { AuthShellComponent } from './auth-shell.component';
-import { GoogleButtonComponent } from './google-button.component';
 import { safeNext } from './login.component';
 
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [FormsModule, RouterLink, AuthShellComponent, GoogleButtonComponent],
+  imports: [FormsModule, RouterLink, AuthShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-auth-shell heading="Join Apneyy" sub="Free forever. Save places, write reviews and help the community.">
-      <app-google-button [disabled]="busy()" (pressed)="google()" />
-      <div class="my-6 flex items-center gap-3 text-xs text-ink-4"><span class="h-px flex-1 bg-line"></span>or with email<span class="h-px flex-1 bg-line"></span></div>
       <form (submit)="submit($event)" class="space-y-4" novalidate>
         <label class="block">
           <span class="apneyy-label">Your name</span>
@@ -80,14 +77,6 @@ export class SignupComponent {
     if (this.password().length < 8) return this.error.set('Your password needs at least 8 characters.');
     if (!this.agree) return this.error.set('Please tick the box to agree to the Terms of Service and Privacy Policy.');
     await this.run(() => this.auth.signUp(this.name, this.email, this.password()));
-  }
-
-  google(): Promise<void> {
-    if (!this.agree) {
-      this.error.set('Please tick the box to agree to the Terms of Service and Privacy Policy.');
-      return Promise.resolve();
-    }
-    return this.run(() => this.auth.signInWithGoogle());
   }
 
   private async run(fn: () => Promise<void>): Promise<void> {

@@ -14,7 +14,7 @@ import {
 
 /**
  * Reads the static directory published with the site (see scripts/build-data.mjs).
- * These files come from the CDN, so browsing costs no Firestore reads. Requests
+ * These files come from the CDN, so browsing costs no API requests. Requests
  * made while prerendering are embedded in the page (HTTP transfer cache), so a
  * visitor's first view doesn't fetch them again.
  */
