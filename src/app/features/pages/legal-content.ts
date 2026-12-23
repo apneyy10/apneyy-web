@@ -4,6 +4,7 @@
  *   "## Heading"   section heading
  *   "- item"       bullet (consecutive bullets form one list)
  *   "! text"       highlighted notice
+ *   "**Lead** text" paragraph that starts with bold words
  *   anything else  a paragraph
  * The business and admin sites link here, so paths must not change.
  */
@@ -15,14 +16,16 @@ export type LegalKind =
   | 'business-terms'
   | 'refund'
   | 'copyright'
-  | 'grievance';
+  | 'grievance'
+  | 'data-sources';
 
 export interface LegalDoc {
   kind: LegalKind;
   path: string;
   title: string;
   description: string;
-  updated: string;
+  /** Left out on pages whose supplied text has no date; the contact box is hidden there too. */
+  updated?: string;
   body: string;
 }
 
@@ -311,9 +314,33 @@ Apneyy is an intermediary. We do not author user reviews. We act on valid legal 
 By using Apneyy, you agree to all policies above + our Terms of Service.
 `,
   },
+  {
+    // Licence attribution supplied by the owner. The Foursquare notice must be kept in full.
+    kind: 'data-sources',
+    path: '/data-sources',
+    title: 'Data Sources & Licenses',
+    description: 'Where Apneyy business listings come from, and the licenses that apply to that data.',
+    body: `
+Some business listings on Apneyy are derived from the Foursquare OS Places dataset, licensed under the Apache License, Version 2.0.
+**Notice of changes by Apneyy:** Records were filtered, deduplicated, recategorized, and enriched with additional fields. Listing information may be incomplete or out of date. Businesses may claim and correct their listing.
+## Foursquare OS Places Notice
+© 2026 Foursquare Labs, Inc. All rights reserved.
+The Foursquare OS Places dataset (the "Data") is licensed under the Apache License, Version 2.0 (the "License"). You may not use, modify, or distribute the Data except in compliance with the License.
+As set forth more fully in the License, if you use, modify, or distribute the Data, you must:
+- provide recipients with a copy of the License.
+- if applicable, include prominent notices to the extent you've changed the Data.
+- preserve attribution to Foursquare, including preserving the full content of this NOTICE.txt file.
+To ensure appropriate attribution to Foursquare, we recommend the following:
+- if using/distributing the Data in flat file form as-is or after making changes/modifications: include this NOTICE.txt file, which may be modified to include an additional notice of your changes/modifications, if any.
+- if using/distributing the Data in API form as-is or after making changes/modifications: include a copy of the content from this NOTICE.txt file prominently in your developer documentation for such API, which may be modified to include an additional notice of your changes/modifications, if any.
+You may obtain a copy of the License at: http://www.apache.org/licenses/LICENSE-2.0
+Unless required by applicable law or agreed to in writing, the Data is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+`,
+  },
 ];
 
-export type LegalBlock = { type: 'h'; text: string } | { type: 'p'; text: string } | { type: 'note'; text: string } | { type: 'ul'; items: string[] };
+/** `lead` is the bold start of a paragraph; `url` is a web address that ends it. */
+export type LegalBlock = { type: 'h'; text: string } | { type: 'p'; text: string; lead?: string; url?: string } | { type: 'note'; text: string } | { type: 'ul'; items: string[] };
 
 /** Splits a document body into headings, paragraphs, notices and lists. */
 export function parseLegal(body: string): LegalBlock[] {
@@ -327,7 +354,10 @@ export function parseLegal(body: string): LegalBlock[] {
       const last = out[out.length - 1];
       if (last?.type === 'ul') last.items.push(line.slice(2));
       else out.push({ type: 'ul', items: [line.slice(2)] });
-    } else out.push({ type: 'p', text: line });
+    } else {
+      const [, lead, text, url] = /^(?:\*\*(.+?)\*\*)?(.*?)(https?:\/\/\S+)?$/.exec(line)!;
+      out.push({ type: 'p', text, lead, url });
+    }
   }
   return out;
 }
