@@ -87,6 +87,15 @@
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }
 
+  /* The two lines on a business nobody has reviewed yet. */
+  .apneyy-no-rating {
+    @apply inline-flex items-center gap-1 rounded-md bg-amberTint px-2 py-0.5 text-[13px] font-bold text-amber-900;
+  }
+
+  .apneyy-first-review {
+    @apply inline-flex items-center gap-1.5 text-left text-sm font-bold text-brand underline decoration-brand/40 underline-offset-4 transition hover:decoration-brand;
+  }
+
   .apneyy-chip {
     @apply inline-flex select-none items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-3.5 py-2 text-sm font-medium text-ink-2 transition hover:border-ink-4/50 hover:text-ink active:scale-[.97];
   }

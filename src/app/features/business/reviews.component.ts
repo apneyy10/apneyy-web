@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, input, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReviewService } from '../../core/member/review.service';
 import { Review } from '../../core/models/member.model';
 import { ToastService } from '../../core/ui/toast.service';
 import { StarsComponent } from '../../shared/stars.component';
 import { IconComponent } from '../../shared/icon.component';
+
+/** Fragment of a business page's address that opens the review form (also in rating.component.ts). */
+const WRITE = 'write-review';
 
 /** Reviews load only when this section scrolls into view, so most visits cost no reads. */
 @Component({
@@ -62,8 +65,8 @@ import { IconComponent } from '../../shared/icon.component';
         } @else if (!items().length && state() === 'ready') {
           <div class="rounded-2xl border border-dashed border-line bg-white p-8 text-center">
             <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-light text-3xl text-brand"><app-icon name="star" /></span>
-            <p class="mt-2 font-semibold">No rating yet</p>
-            <button type="button" class="mt-1 text-sm font-semibold text-brand hover:underline" (click)="write()">Be the first one to review</button>
+            <p class="mt-3"><span class="apneyy-no-rating"><app-icon name="star" [stroke]="2.5" /> No rating yet</span></p>
+            <button type="button" class="apneyy-first-review mt-2" (click)="write()"><app-icon name="pen-line" /> Be the first one to review</button>
           </div>
         } @else if (state() === 'error') {
           <div class="rounded-2xl border border-dashed border-line bg-white p-8 text-center">
@@ -96,6 +99,8 @@ export class ReviewsComponent {
 
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
   private readonly svc = inject(ReviewService);
   private readonly toast = inject(ToastService);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -112,6 +117,12 @@ export class ReviewsComponent {
 
   constructor() {
     afterNextRender(() => {
+      // "Be the first one to review" on a card, or coming back from signing in to write one.
+      if (this.route.snapshot.fragment === WRITE) {
+        // Taken out of the address, so Back and reload don't open the form again.
+        this.location.replaceState(this.returnUrl());
+        void this.write();
+      }
       const io = new IntersectionObserver(
         es => {
           if (es.some(e => e.isIntersecting)) {
@@ -157,7 +168,7 @@ export class ReviewsComponent {
   async write(): Promise<void> {
     await this.auth.start();
     if (!this.auth.signedIn()) {
-      void this.router.navigate(['/login'], { queryParams: { next: this.returnUrl() + '#reviews' } });
+      void this.router.navigate(['/login'], { queryParams: { next: this.returnUrl() + '#' + WRITE } });
       return;
     }
     this.startWriting();
