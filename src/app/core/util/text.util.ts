@@ -10,12 +10,21 @@ export function slugify(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+/** City names the imported data has in another script or with a district. */
+const CITY_FIXES: Record<string, string> = {
+  'ロサンゼルス': 'Los Angeles',
+  'ハーンドン': 'Herndon',
+  'クリーブランド': 'Cleveland',
+  'Towncenter, Jacksonville': 'Jacksonville',
+};
+
 /**
  * City names as typed by hand or copied from other sources ("san diego", "ASTORIA", "Matawan,", "Sterling VA 20164").
  * Same rule as tidyCity() in scripts/build-data.mjs.
  */
 export function tidyCity(s: string): string {
-  const city = (s || '').trim().replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');
+  const cleaned = (s || '').trim().replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');
+  const city = CITY_FIXES[cleaned] || cleaned;
   const shouting = city.length > 3 && city === city.toUpperCase();
   return city
     .split(/\s+/)
