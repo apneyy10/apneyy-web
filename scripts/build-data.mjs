@@ -244,6 +244,7 @@ function toPublicBusiness(raw) {
     // From the listing's internal group: its place in lists, and whether search engines may have the page.
     rank: num(raw.rank) ?? 3,
     indexable: raw.indexable !== false,
+    claimable: raw.claimable !== false,
     createdAt: toMillis(raw.createdAt),
     updatedAt: toMillis(raw.updatedAt),
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,

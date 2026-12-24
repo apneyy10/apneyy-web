@@ -102,6 +102,8 @@ export interface PublicBusiness {
   licenseNumber: string;
   /** False: search engines are asked to leave the page out. */
   indexable?: boolean;
+  /** Nobody manages it yet, so its owner can ask to. */
+  claimable: boolean;
   createdAt: number;
   updatedAt: number;
   cityKey: string;

@@ -74,6 +74,7 @@ export function fromApiListing(d: Record<string, any>): PublicBusiness {
     logo: str(d['logo']),
     licenseNumber: str(d['licenseNumber']),
     indexable: d['indexable'] !== false,
+    claimable: d['claimable'] !== false,
     createdAt: millis(d['createdAt']),
     updatedAt: millis(d['updatedAt']),
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,
