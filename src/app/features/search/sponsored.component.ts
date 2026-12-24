@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { ApiService } from '../../core/api/api.service';
-import { fromApiListing, toEntry } from '../../core/data/live-business';
+import { SearchService } from '../../core/data/search.service';
 import { DirectoryEntry } from '../../core/models/directory.model';
 import { FeaturesService } from '../../core/ui/features.service';
-import { SearchFilters, parseWhere, searchTerms } from '../../core/util/search.util';
+import { SearchFilters, toParams } from '../../core/util/search.util';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 
 /**
@@ -28,21 +27,15 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 })
 export class SponsoredComponent {
   readonly filters = input.required<SearchFilters>();
-  private readonly api = inject(ApiService);
+  private readonly api = inject(SearchService);
   private readonly on = inject(FeaturesService).paidPlan;
   readonly entries = signal<DirectoryEntry[]>([]);
   private latest = 0;
 
-  /** What to ask for, or null when the search has filters a sponsored listing might not meet. */
-  private readonly ask = computed(
-    () => {
-      const f = this.filters();
-      if (!this.on() || f.group || f.categories.length > 1 || f.languages.length || f.dietary.length || f.services.length || f.price.length || f.openNow) return null;
-      const { city, state, zip } = parseWhere(f.where);
-      return { q: searchTerms(f.q).join(' ').slice(0, 100), category: f.categories[0] ?? '', city, state, zip };
-    },
-    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
-  );
+  /** The search without its order, or null while the plan is off. */
+  private readonly ask = computed(() => (this.on() ? toParams({ ...this.filters(), sort: 'relevance' }) : null), {
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  });
 
   constructor() {
     effect(() => {
@@ -54,7 +47,7 @@ export class SponsoredComponent {
   private async load(ask: Record<string, string> | null): Promise<void> {
     const run = ++this.latest;
     if (!ask) return this.entries.set([]);
-    const found = await this.api.get<{ items: Record<string, unknown>[] }>('/public/sponsored', ask).then(r => r.items, () => []);
-    if (run === this.latest) this.entries.set(found.map(d => toEntry(fromApiListing(d))));
+    const found = await this.api.sponsored(ask).catch(() => []);
+    if (run === this.latest) this.entries.set(found);
   }
 }

@@ -343,7 +343,6 @@ export class BusinessComponent {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly features = inject(FeaturesService).flags;
   private readonly paidPlan = inject(FeaturesService).paidPlan;
-  readonly businessUrl = environment.businessPortalUrl;
   readonly claimUrl = computed(() => `${environment.businessPortalUrl}claim/${encodeURIComponent(this.b()?.id ?? '')}`);
 
   readonly srcset = photoSrcset;
