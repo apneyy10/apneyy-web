@@ -71,6 +71,10 @@ Keeping the site fresh: create an **incoming webhook** in Amplify and
   scroll reveal, hero word rotation, stat count-up, carousels with snap, drag and autoplay,
   heart pop on save, skeleton loaders, toasts, bottom-sheet filters on mobile. All respect
   `prefers-reduced-motion`.
+- Listings show as a list on phones (photo, address, Call button) and as tiles on bigger screens. The
+  list/tile switch overrides that and is remembered in the browser. CSS picks the layout (`aslist:` and
+  `listgrid:` in `tailwind.config.js`), so prerendered pages are right before scripts run.
+- The list shows a rating only for places with published Apneyy reviews.
 - Guided tours: a home tour and a search tour run once per browser; "Take the quick tour" in the
   footer replays them.
 - Imagery: no emoji. Category, diet and hero pictures are Unsplash photos (Unsplash licence,

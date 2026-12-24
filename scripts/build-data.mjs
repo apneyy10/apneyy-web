@@ -228,6 +228,7 @@ function toPublicBusiness(raw) {
     licenseNumber: str(raw.licenseNumber),
     createdAt: toMillis(raw.createdAt),
     updatedAt: toMillis(raw.updatedAt),
+    rating: raw.rating?.count > 0 ? { average: raw.rating.average, count: raw.rating.count } : null,
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,
   };
 }
@@ -245,6 +246,9 @@ function toEntry(b) {
     state: b.address.state,
     postalCode: b.address.postalCode,
     cityKey: b.cityKey,
+    street: b.address.line1,
+    phone: b.phone,
+    rating: b.rating,
     tags: b.tags.slice(0, 8),
     languages: b.languages,
     dietary: b.dietary,
