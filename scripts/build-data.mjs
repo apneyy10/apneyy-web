@@ -140,6 +140,22 @@ export function slugify(s) {
     .replace(/^-+|-+$/g, '');
 }
 
+/**
+ * City names as typed by hand or copied from other sources ("san diego", "ASTORIA", "Matawan,", "Sterling VA 20164").
+ * Same rule as tidyCity() in src/app/core/util/text.util.ts.
+ */
+export function tidyCity(s) {
+  const city = str(s).replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');
+  const shouting = city.length > 3 && city === city.toUpperCase();
+  return city
+    .split(/\s+/)
+    .map((w, i) => {
+      if (i && /^(of|the|and|du|de|del|on|by)$/.test(w)) return w;
+      return shouting || /^\p{Ll}/u.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+    })
+    .join(' ');
+}
+
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
 function cleanHours(h) {
@@ -177,7 +193,7 @@ function cleanLanguageLine(l) {
 /** The public shape of a business. Never includes owner, compliance or audit fields. */
 function toPublicBusiness(raw) {
   const a = raw.address || {};
-  const city = str(a.city);
+  const city = tidyCity(a.city);
   const state = str(a.state).toUpperCase();
   const slug = slugify(raw.slug) || raw.id;
   return {
@@ -402,7 +418,12 @@ async function main() {
   }
 
   const businesses = published
-    ? published.businesses.filter(b => b?.name && b.address?.city && b.address?.state)
+    ? published.businesses
+        .filter(b => b?.name && b.address?.city && b.address?.state)
+        .map(b => {
+          const city = tidyCity(b.address.city);
+          return { ...b, address: { ...b.address, city }, cityKey: `${b.address.state.toLowerCase()}/${slugify(city)}` };
+        })
     : raw.map(toPublicBusiness).filter(b => b.name && b.address.city && b.address.state);
   if (source === 'api') await geocodeMissing(businesses);
   const photoKeys = await optimizePhotos(businesses, ROOT);
@@ -445,7 +466,12 @@ async function main() {
   write('catalog.json', { items: catalog });
   // Only read by the next build, as its fallback when the API can't be read.
   if (!sample) write('snapshot.json', { generatedAt, sample, businesses, catalog, features });
-  write('features.json', { web: features });
+  // Which search filters any listing can match. The site leaves the others out, since they would only ever find nothing.
+  const used = key => [...new Set(entries.flatMap(e => e[key]))].sort();
+  write('features.json', {
+    web: features,
+    filters: { languages: used('languages'), dietary: used('dietary'), services: used('services'), hours: entries.some(e => e.hours) },
+  });
   write('events.json', { generatedAt, events });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });
   write('home.json', {

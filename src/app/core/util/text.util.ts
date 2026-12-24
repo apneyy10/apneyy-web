@@ -10,6 +10,22 @@ export function slugify(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+/**
+ * City names as typed by hand or copied from other sources ("san diego", "ASTORIA", "Matawan,", "Sterling VA 20164").
+ * Same rule as tidyCity() in scripts/build-data.mjs.
+ */
+export function tidyCity(s: string): string {
+  const city = (s || '').trim().replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');
+  const shouting = city.length > 3 && city === city.toUpperCase();
+  return city
+    .split(/\s+/)
+    .map((w, i) => {
+      if (i && /^(of|the|and|du|de|del|on|by)$/.test(w)) return w;
+      return shouting || /^\p{Ll}/u.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+    })
+    .join(' ');
+}
+
 /** Lowercase, accent-free text for matching. Keeps Indic and other scripts intact. */
 export function fold(s: string): string {
   return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

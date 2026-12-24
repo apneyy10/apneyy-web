@@ -1,5 +1,5 @@
 import { DirectoryEntry } from '../models/directory.model';
-import { slugify } from './text.util';
+import { slugify, tidyCity } from './text.util';
 
 /**
  * Lists in public/data are written without empty fields to keep them small
@@ -7,7 +7,7 @@ import { slugify } from './text.util';
  */
 export function expandEntry(e: Partial<DirectoryEntry>): DirectoryEntry {
   const state = e.state ?? '';
-  const city = e.city ?? '';
+  const city = tidyCity(e.city ?? '');
   return {
     id: e.id ?? '',
     slug: e.slug ?? '',

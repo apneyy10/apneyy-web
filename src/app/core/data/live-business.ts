@@ -1,7 +1,7 @@
 import { ApiError, ApiService } from '../api/api.service';
 import { OpeningHours, PublicBusiness } from '../models/directory.model';
 import { ownPhotos } from '../util/entry.util';
-import { slugify } from '../util/text.util';
+import { slugify, tidyCity } from '../util/text.util';
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []);
@@ -21,7 +21,7 @@ export async function fetchLiveBusiness(api: ApiService, slug: string): Promise<
     throw e;
   }
   const a = d['address'] ?? {};
-  const city = str(a.city);
+  const city = tidyCity(str(a.city));
   const state = str(a.state).toUpperCase();
   return {
     id: str(d['id']),

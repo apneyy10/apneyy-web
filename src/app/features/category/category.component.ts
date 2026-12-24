@@ -17,15 +17,20 @@ import { IconComponent } from '../../shared/icon.component';
 import { PhotoComponent } from '../../shared/photo.component';
 import { categoryPlural } from '../../core/seo/category-names';
 import { COVERAGE } from '../../core/seo/coverage';
+import { FeaturesService } from '../../core/ui/features.service';
+import { NotFoundComponent } from '../pages/not-found.component';
 
 const PAGE = 24;
 
 @Component({
   selector: 'app-category',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PhotoComponent, LoadMoreDirective, CardSkeletonComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PhotoComponent, LoadMoreDirective, CardSkeletonComponent, NotFoundComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (unknown()) {
+      <app-not-found />
+    } @else {
     <section class="relative overflow-hidden border-b border-line bg-gradient-to-br from-[#fff3e4] to-paper">
       <app-photo class="absolute inset-y-0 right-0 hidden w-1/2 md:block" [key]="image()" sizes="50vw" [eager]="true" />
       <div class="absolute inset-0 hidden bg-gradient-to-r from-[#fff3e4] via-[#fff3e4]/90 to-transparent md:block"></div>
@@ -36,7 +41,7 @@ const PAGE = 24;
           <span class="grid h-16 w-16 shrink-0 animate-scale-in place-items-center rounded-2xl bg-white text-3xl text-brand shadow-card"><app-icon [name]="icon()" /></span>
           <div>
             <h1 class="animate-fade-up font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ plural() }} in {{ coverage }}</h1>
-            <p class="mt-1 text-ink-2">{{ count() }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy, checked by our team.</p>
+            <p class="mt-1 text-ink-2">{{ count().toLocaleString('en-US') }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy, checked by our team.</p>
           </div>
         </div>
         @if (data()?.cities?.length) {
@@ -51,10 +56,12 @@ const PAGE = 24;
 
     <div class="apneyy-container py-8">
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        @if (hasHours()) {
         <button type="button" class="apneyy-chip" [attr.aria-pressed]="openNow()" (click)="openNow.set(!openNow())">
           <span class="h-2 w-2 rounded-full" [class]="openNow() ? 'bg-green-600' : 'bg-ink-4'"></span> Open now
         </button>
-        <div class="flex items-center gap-1">
+        }
+        <div class="ml-auto flex items-center gap-1">
           <a routerLink="/search" [queryParams]="{ cat: id() }" class="apneyy-btn-ghost text-brand">More filters →</a>
           <app-view-toggle />
         </div>
@@ -83,6 +90,7 @@ const PAGE = 24;
         </div>
       }
     </div>
+    }
   `,
 })
 export class CategoryComponent {
@@ -102,6 +110,9 @@ export class CategoryComponent {
     ),
     { initialValue: null }
   );
+  /** A mistyped or removed link: not a category we know, and nothing is listed in it. */
+  readonly unknown = computed(() => !!this.id() && !this.data() && !this.cats.get(this.id()));
+  readonly hasHours = inject(FeaturesService).hasHours;
   readonly openNow = signal(false);
   readonly limit = signal(PAGE);
 
@@ -163,6 +174,8 @@ export class CategoryComponent {
   }
 
   private setSeo(id: string, d?: CategoryData | null): void {
+    // The not-found page sets its own title.
+    if (!d && !this.cats.get(id)) return;
     const label = this.cats.label(id);
     const plural = categoryPlural(id, label);
     const n = d?.total ?? d?.entries.length ?? 0;

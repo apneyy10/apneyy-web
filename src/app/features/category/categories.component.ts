@@ -58,6 +58,6 @@ export class CategoriesComponent {
 
   countLabel(id: string): string {
     const n = this.home()?.categoryCounts[id] ?? 0;
-    return n ? `${n} ${n === 1 ? 'place' : 'places'}` : 'Coming soon';
+    return n ? `${n.toLocaleString('en-US')} ${n === 1 ? 'place' : 'places'}` : 'Coming soon';
   }
 }
