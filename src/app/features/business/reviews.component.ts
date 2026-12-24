@@ -161,7 +161,7 @@ export class ReviewsComponent {
       return;
     }
     this.startWriting();
-    this.host.nativeElement.scrollIntoView({ block: 'start' });
+    this.host.nativeElement.querySelector('#reviews')?.scrollIntoView();
   }
 
   startWriting(): void {
