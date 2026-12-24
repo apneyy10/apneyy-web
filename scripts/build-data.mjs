@@ -236,11 +236,14 @@ function toPublicBusiness(raw) {
     paymentMethods: arr(raw.paymentMethods),
     featuredItems: (Array.isArray(raw.featuredItems) ? raw.featuredItems : [])
       .filter(i => str(i?.name))
-      .slice(0, 12)
       .map(i => ({ name: str(i.name), price: str(i.price), description: str(i.description), isVeg: !!i.isVeg })),
-    photos: arr(raw.photos).slice(0, 10),
+    // The API already limits photos and items to what the listing may show.
+    photos: arr(raw.photos),
     logo: str(raw.logo),
     licenseNumber: str(raw.licenseNumber),
+    // From the listing's internal group: its place in lists, and whether search engines may have the page.
+    rank: num(raw.rank) ?? 3,
+    indexable: raw.indexable !== false,
     createdAt: toMillis(raw.createdAt),
     updatedAt: toMillis(raw.updatedAt),
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,
@@ -428,6 +431,9 @@ async function main() {
 
   businesses.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
   const entries = businesses.map(toEntry);
+  // Category and city pages show local businesses before chains; newest first within each.
+  const rankById = new Map(businesses.map(b => [b.id, b.rank ?? 3]));
+  const ranked = [...entries].sort((a, b) => rankById.get(b.id) - rankById.get(a.id));
 
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
@@ -475,7 +481,7 @@ async function main() {
     write(`b/${b.slug}.json`, { business: b, similar: compactAll(similarTo(b, entries)), sample });
   }
   for (const id of Object.keys(categoryCounts)) {
-    const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
+    const list = ranked.filter(e => e.category === id || e.extraCategories.includes(id));
     const cityCounts = {};
     for (const e of list) cityCounts[e.cityKey] = (cityCounts[e.cityKey] || 0) + 1;
     // The page file holds only the first chunk; the rest load as the shopper scrolls.
@@ -500,7 +506,7 @@ async function main() {
       state: c.state,
       key: c.key,
       categoryCounts: c.categories,
-      entries: compactAll(entries.filter(e => e.cityKey === c.key)),
+      entries: compactAll(ranked.filter(e => e.cityKey === c.key)),
       sample,
     });
   }
@@ -542,7 +548,7 @@ async function main() {
     for (const c of cities) sitemaps.places.push({ loc: `/city/${c.key}` });
     for (const loc of cityCategoryPages) sitemaps.places.push({ loc });
     for (const e of events) sitemaps.events.push({ loc: `/events/${e.id}`, lastmod: day(e.updatedAt) });
-    for (const b of businesses) sitemaps.businesses.push({ loc: `/business/${b.slug}`, lastmod: day(b.updatedAt), image: b.photos?.[0] });
+    for (const b of businesses) if (b.indexable !== false) sitemaps.businesses.push({ loc: `/business/${b.slug}`, lastmod: day(b.updatedAt), image: b.photos?.[0] });
   }
   const CHUNK = 40000;
   const files = [];

@@ -11,7 +11,7 @@ import { SeoService } from '../../core/seo/seo.service';
 import { RecentService } from '../../core/member/recent.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { ApiService } from '../../core/api/api.service';
-import { fetchLiveBusiness } from '../../core/data/live-business';
+import { fetchLiveBusiness, toEntry } from '../../core/data/live-business';
 import { DirectoryEntry, PublicBusiness } from '../../core/models/directory.model';
 import { AMENITIES, CONNECTIONS, CUISINES, DIETARY, ORDERING_PLATFORMS, SCHEMA_TYPES, SERVICES, labelFor } from '../../core/constants/listing-options.constant';
 import { WEEKDAYS, formatRanges, isOpenNow, statusLine, todayKey } from '../../core/util/hours.util';
@@ -22,6 +22,7 @@ import { SaveButtonComponent } from '../../shared/save-button.component';
 import { CarouselComponent } from '../../shared/carousel.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { LightboxComponent } from './lightbox.component';
+import { OffersComponent } from './offers.component';
 import { ReviewsComponent } from './reviews.component';
 import { ReportDialogComponent } from './report-dialog.component';
 import { environment } from '../../../environments/environment';
@@ -38,7 +39,7 @@ const LANGUAGE_CODES: Record<string, string> = {
 @Component({
   selector: 'app-business',
   standalone: true,
-  imports: [RouterLink, RevealDirective, CoverComponent, SaveButtonComponent, CarouselComponent, BusinessCardComponent, LightboxComponent, ReviewsComponent, ReportDialogComponent, IconComponent],
+  imports: [RouterLink, RevealDirective, CoverComponent, SaveButtonComponent, CarouselComponent, BusinessCardComponent, LightboxComponent, OffersComponent, ReviewsComponent, ReportDialogComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (loaded().state) {
@@ -135,7 +136,7 @@ const LANGUAGE_CODES: Record<string, string> = {
 
             <div class="flex animate-fade-up flex-wrap gap-2 [animation-delay:100ms]">
               @if (b.phone) {
-                <a [href]="'tel:' + b.phone" class="apneyy-btn-primary !h-11"><app-icon name="phone" /> Call</a>
+                <a [href]="'tel:' + b.phone" (click)="called(b.id)" class="apneyy-btn-primary !h-11"><app-icon name="phone" /> Call</a>
               }
               @if (!b.hideAddress) {
                 <a [href]="directionsUrl()" target="_blank" rel="noopener" class="apneyy-btn-outline !h-11"><app-icon name="navigation" /> Directions</a>
@@ -151,7 +152,9 @@ const LANGUAGE_CODES: Record<string, string> = {
 
         <div class="apneyy-container mt-10 grid gap-10 lg:grid-cols-[1fr_22rem]">
           <!-- Main -->
-          <div class="space-y-10">
+          <div>
+            <app-offers [businessId]="b.id" />
+            <div class="space-y-10">
             @if (b.description) {
               <section appReveal>
                 <h2 class="font-display text-2xl font-bold">About</h2>
@@ -221,6 +224,7 @@ const LANGUAGE_CODES: Record<string, string> = {
             }
 
             <app-reviews [businessId]="b.id" [returnUrl]="'/business/' + b.slug" />
+            </div>
           </div>
 
           <!-- Side -->
@@ -260,7 +264,7 @@ const LANGUAGE_CODES: Record<string, string> = {
                   </address>
                   <a [href]="directionsUrl()" target="_blank" rel="noopener" class="inline-block font-semibold text-brand hover:underline">Get directions →</a>
                 }
-                @if (b.phone) { <p><a [href]="'tel:' + b.phone" class="inline-flex items-center gap-2 font-semibold text-ink hover:text-brand"><app-icon name="phone" class="text-ink-3" /> {{ b.phoneDisplay }}</a></p> }
+                @if (b.phone) { <p><a [href]="'tel:' + b.phone" (click)="called(b.id)" class="inline-flex items-center gap-2 font-semibold text-ink hover:text-brand"><app-icon name="phone" class="text-ink-3" /> {{ b.phoneDisplay }}</a></p> }
                 @if (b.email) { <p><a [href]="'mailto:' + b.email" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="mail" class="text-ink-3" /> {{ b.email }}</a></p> }
                 @if (b.website) { <p><a [href]="link(b.website)" target="_blank" rel="noopener nofollow" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="globe" class="text-ink-3" /> {{ b.website.replace('https://', '').replace('http://', '') }}</a></p> }
                 @if (socials().length) {
@@ -306,7 +310,7 @@ const LANGUAGE_CODES: Record<string, string> = {
 
       <!-- Mobile action bar -->
       <div class="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 p-3 backdrop-blur md:hidden">
-        @if (b.phone) { <a [href]="'tel:' + b.phone" class="apneyy-btn-primary flex-1"><app-icon name="phone" /> Call</a> }
+        @if (b.phone) { <a [href]="'tel:' + b.phone" (click)="called(b.id)" class="apneyy-btn-primary flex-1"><app-icon name="phone" /> Call</a> }
         <a [href]="directionsUrl()" target="_blank" rel="noopener" class="apneyy-btn-outline flex-1"><app-icon name="navigation" /> Directions</a>
         <app-save-button [businessId]="b.id" [name]="b.name" />
       </div>
@@ -333,6 +337,7 @@ export class BusinessComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly features = inject(FeaturesService).flags;
+  private readonly paidPlan = inject(FeaturesService).paidPlan;
   readonly businessUrl = environment.businessPortalUrl;
 
   readonly srcset = photoSrcset;
@@ -424,6 +429,11 @@ export class BusinessComponent {
 
   readonly extraCategoryLabels = computed(() => (this.b()?.additionalCategories ?? []).map(c => this.cats.label(c)));
 
+  /** Counts a tap on the phone number, for the report owners on the paid plan get. */
+  called(id: string): void {
+    if (this.paidPlan()) void this.api.post(`/public/businesses/${encodeURIComponent(id)}/seen`, { kind: 'call' }).catch(() => undefined);
+  }
+
   langCode(name: string): string | null {
     return LANGUAGE_CODES[name] ?? null;
   }
@@ -483,6 +493,7 @@ export class BusinessComponent {
       path: `/business/${b.slug}`,
       image: b.photos[0],
       type: 'business.business',
+      noindex: b.indexable === false,
       jsonLd: [this.schema(b), this.seo.breadcrumbs([
         { name: 'Home', path: '/' },
         { name: cat, path: `/category/${b.category}` },
@@ -491,12 +502,7 @@ export class BusinessComponent {
       ])],
     });
     if (this.browser) {
-      this.recent.push({
-        id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, extraCategories: b.additionalCategories, city: b.address.city, state: b.address.state,
-        postalCode: b.address.postalCode, cityKey: b.cityKey, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
-        services: b.services, connections: b.connections, priceRange: b.priceRange, photo: b.photos[0] || '', logo: b.logo, summary: b.description.slice(0, 160),
-        hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt,
-      });
+      this.recent.push(toEntry(b));
     }
   }
 

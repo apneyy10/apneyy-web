@@ -10,6 +10,7 @@ import { SeoService } from '../../core/seo/seo.service';
 import { SEARCH_TOUR, TourService } from '../../core/ui/tour.service';
 import { LocationService } from '../../core/ui/location.service';
 import { DirectoryEntry } from '../../core/models/directory.model';
+import { SponsoredComponent } from './sponsored.component';
 import { EMPTY_FILTERS, SearchFilters, SortKey, facetCounts, runSearch } from '../../core/util/search.util';
 import { DIETARY, PRICE_RANGES, SERVICES } from '../../core/constants/listing-options.constant';
 import { LANGUAGES } from '../../core/constants/languages.constant';
@@ -58,7 +59,7 @@ function toParams(f: SearchFilters): Params {
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective, SponsoredComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="border-b border-line bg-white/60">
@@ -133,6 +134,7 @@ function toParams(f: SearchFilters): Params {
 
         <!-- Results -->
         <div class="mt-6" data-tour="results">
+          <app-sponsored [filters]="f()" />
           @if (loading()) {
             <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               @for (i of [1, 2, 3, 4, 5, 6]; track i) { <app-card-skeleton /> }
