@@ -329,8 +329,8 @@ export class HomeComponent implements OnDestroy {
 
   readonly why = [
     { icon: 'badge-check', title: 'Real people behind it', body: 'Spotted a closed shop or a wrong number? Report it on the listing and our team will take a look.' },
-    { icon: 'languages', title: 'Your language, your food', body: 'Filter by the languages staff speak and by Jain, halal, pure veg and more. Things big apps don’t ask.' },
-    { icon: 'zap', title: 'Fast, free, no clutter', body: 'No sign-up needed to search. Save favourites in one tap and see who’s open right now, in their own time zone.' },
+    { icon: 'search', title: 'Your food, your community', body: 'Search by dish, shop or service, in any city or ZIP code, or use your current location to see what’s close.' },
+    { icon: 'zap', title: 'Fast, free, no clutter', body: 'No sign-up needed to search. Save favourites in one tap and find them again on your Saved page.' },
   ];
 
   private dietSearch(id: string): Record<string, string> | null {
