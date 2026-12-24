@@ -7,14 +7,13 @@ import {
   CategoryData,
   CitySummary,
   CityData,
-  DirectoryData,
   DirectoryEntry,
   HomeData,
 } from '../models/directory.model';
 
 /**
- * Reads the static directory published with the site (see scripts/build-data.mjs).
- * These files come from the CDN, so browsing costs no API requests. Requests
+ * Reads the static files published with the site (see scripts/build-data.mjs).
+ * These files come from the CDN, so browsing costs no API requests; searching does (SearchService). Requests
  * made while prerendering are embedded in the page (HTTP transfer cache), so a
  * visitor's first view doesn't fetch them again.
  */
@@ -38,11 +37,6 @@ export class DataService {
 
   home() {
     return this.get<HomeData>('home.json', d => ({ ...d, newest: expandEntries(d.newest) }));
-  }
-
-  /** Every listing in compact form. Large; only loaded in the browser for search. */
-  directory() {
-    return this.get<DirectoryData>('directory.json', d => ({ ...d, entries: expandEntries(d.entries) }));
   }
 
   cities() {

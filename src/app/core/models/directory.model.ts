@@ -149,12 +149,6 @@ export interface CityData {
   sample: boolean;
 }
 
-export interface DirectoryData {
-  generatedAt: string;
-  sample: boolean;
-  entries: DirectoryEntry[];
-}
-
 /** Admin-managed category list (categories/catalog). */
 export interface CatalogItem {
   id: string;

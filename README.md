@@ -8,7 +8,10 @@ business portal `apneyy-crm` and the admin portal `apneyy-admin` use too.
 
 - **Browsing is served by the CDN.** Before each build, `scripts/build-data.mjs` reads every live
   listing, the approved events and the settings from the API and writes small JSON files to
-  `public/data/`. Home, search, filters, category, city and business pages all read those files.
+  `public/data/`. Home, category, city and business pages all read those files.
+- **Search asks the API.** `/search`, the suggestions under the search box and saved places come from
+  MongoDB through `core/data/search.service.ts`, one page of 24 at a time, so a newly approved
+  listing is found at once and the site never downloads the whole directory.
 - **Every listing is a real page.** Each business, category and city is prerendered to HTML with
   title, description, canonical, Open Graph and JSON-LD (`LocalBusiness`, `BreadcrumbList`,
   `ItemList`, `FAQPage`, `WebSite` search box). `sitemap.xml` and `robots.txt` are generated too.

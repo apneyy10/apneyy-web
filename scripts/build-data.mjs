@@ -4,8 +4,8 @@
  *
  * Runs before every build (npm "prebuild"). It reads every live
  * listing, the approved events and the settings from the Apneyy API, and writes
- * small JSON files under public/data/. Visitors browsing, searching and
- * filtering are then served entirely by the CDN.
+ * small JSON files under public/data/. Visitors browsing are then served
+ * entirely by the CDN; only searching asks the API.
  *
  * Also writes public/sitemap.xml and prerender-routes.txt (one prerendered page
  * per business, category and city).
@@ -117,24 +117,9 @@ async function fetchPublishedSnapshot() {
     if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error(`${path}: HTTP ${r.status}`);
     return r.json();
   };
-  try {
-    const snap = await get('snapshot.json');
-    if (!snap.sample && Array.isArray(snap.businesses) && snap.businesses.length) return snap;
-  } catch {
-    /* older deployments have no snapshot.json; rebuild it from the per-business files */
-  }
-  const dir = await get('directory.json');
-  if (dir.sample) throw new Error('the live site is showing sample data');
-  const slugs = (dir.entries || []).map(e => e.slug).filter(Boolean);
-  if (!slugs.length) throw new Error('published directory is empty');
-  const [catalog, features] = await Promise.all([get('catalog.json').catch(() => null), get('features.json').catch(() => null)]);
-  const businesses = [];
-  for (let i = 0; i < slugs.length; i += 32) {
-    const part = await Promise.all(slugs.slice(i, i + 32).map(s => get(`b/${encodeURIComponent(s)}.json`).then(d => d.business).catch(() => null)));
-    businesses.push(...part.filter(Boolean));
-  }
-  if (businesses.length < slugs.length * 0.95) throw new Error(`only ${businesses.length}/${slugs.length} published listings could be read`);
-  return { businesses, catalog: catalog?.items ?? null, features: features?.web ?? null };
+  const snap = await get('snapshot.json');
+  if (snap.sample || !Array.isArray(snap.businesses) || !snap.businesses.length) throw new Error('snapshot.json has no real listings');
+  return snap;
 }
 
 // ---------------------------------------------------------------------------
@@ -247,7 +232,7 @@ function toPublicBusiness(raw) {
   };
 }
 
-/** The compact card shape used by search, lists and carousels. */
+/** The compact card shape used by lists and carousels. The API's search sends the same shape. */
 function toEntry(b) {
   return {
     id: b.id,
@@ -458,7 +443,6 @@ async function main() {
   if (!sample) write('snapshot.json', { generatedAt, sample, businesses, catalog, features });
   write('features.json', { web: features });
   write('events.json', { generatedAt, events });
-  write('directory.json', { generatedAt, sample, entries: compactAll(entries) });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });
   write('home.json', {
     generatedAt,

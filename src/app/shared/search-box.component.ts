@@ -3,7 +3,8 @@ import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CategoryService } from '../core/data/category.service';
 import { DataService } from '../core/data/data.service';
-import { CitySummary, DirectoryEntry } from '../core/models/directory.model';
+import { NameSuggestion, SearchService } from '../core/data/search.service';
+import { CitySummary } from '../core/models/directory.model';
 import { fold } from '../core/util/text.util';
 import { LocationService } from '../core/ui/location.service';
 import { ToastService } from '../core/ui/toast.service';
@@ -21,7 +22,8 @@ interface Suggestion {
 
 /**
  * "What" + "Where" search with instant suggestions for categories, businesses and
- * cities. The directory loads the first time someone focuses the box.
+ * cities. Cities load the first time someone focuses the box; business names come
+ * from the API as they type.
  */
 @Component({
   selector: 'app-search-box',
@@ -38,7 +40,7 @@ interface Suggestion {
         <svg class="h-5 w-5 shrink-0 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" /></svg>
         <span class="sr-only">What are you looking for?</span>
         <input
-          [ngModel]="q()" (ngModelChange)="q.set($event)"
+          [ngModel]="q()" (ngModelChange)="typed($event)"
           name="q"
           (focus)="focus('q')"
           (input)="open.set(true); active.set(-1)"
@@ -102,6 +104,7 @@ export class SearchBoxComponent {
   private readonly router = inject(Router);
   private readonly cats = inject(CategoryService);
   private readonly data = inject(DataService);
+  private readonly search = inject(SearchService);
   private readonly host = inject(ElementRef<HTMLElement>);
   readonly geo = inject(LocationService);
   private readonly toast = inject(ToastService);
@@ -111,9 +114,14 @@ export class SearchBoxComponent {
   readonly field = signal<'q' | 'where'>('q');
   readonly open = signal(false);
   readonly active = signal(-1);
-  private readonly entries = signal<DirectoryEntry[]>([]);
+  private readonly names = signal<NameSuggestion[]>([]);
+  private nameTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly cities = signal<CitySummary[]>([]);
   private loaded = false;
+
+  ngOnDestroy(): void {
+    if (this.nameTimer) clearTimeout(this.nameTimer);
+  }
 
   ngOnInit(): void {
     this.q.set(this.initialQ());
@@ -145,12 +153,8 @@ export class SearchBoxComponent {
       }
       if (out.length >= 3) break;
     }
-    let n = 0;
-    for (const e of this.entries()) {
-      if (fold(e.name).includes(q) || fold(e.nameNative).includes(q)) {
-        out.push({ kind: 'business', label: e.name, sub: `${this.cats.label(e.category)} · ${e.city}, ${e.state}`, icon: this.cats.icon(e.category), run: () => this.goBusiness(e.slug) });
-        if (++n >= 5) break;
-      }
+    for (const b of this.names()) {
+      out.push({ kind: 'business', label: b.name, sub: `${this.cats.label(b.category)} · ${b.city}, ${b.state}`, icon: this.cats.icon(b.category), run: () => this.goBusiness(b.slug) });
     }
     return out;
   });
@@ -163,9 +167,25 @@ export class SearchBoxComponent {
     this.active.set(-1);
     if (!this.loaded) {
       this.loaded = true;
-      this.data.directory().subscribe(d => this.entries.set(d?.entries ?? []));
       this.data.cities().subscribe(c => this.cities.set(c?.cities ?? []));
     }
+  }
+
+  /** Asks for matching business names after a short pause in typing. */
+  typed(q: string): void {
+    this.q.set(q);
+    if (this.nameTimer) clearTimeout(this.nameTimer);
+    if (q.trim().length < 2) {
+      this.names.set([]);
+      return;
+    }
+    this.nameTimer = setTimeout(() => {
+      this.search
+        .suggest(q.trim())
+        .then(names => this.q() === q && this.names.set(names))
+        // Suggestions are a bonus: without them the search itself still works.
+        .catch(() => this.names.set([]));
+    }, 200);
   }
 
   key(e: KeyboardEvent): void {
