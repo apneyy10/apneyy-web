@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReviewService } from '../../core/member/review.service';
 import { Review } from '../../core/models/member.model';
@@ -59,11 +59,16 @@ import { IconComponent } from '../../shared/icon.component';
           @for (i of [1, 2]; track i) {
             <div class="space-y-2 rounded-2xl border border-line bg-white p-5"><div class="skeleton h-4 w-32"></div><div class="skeleton h-4 w-full"></div><div class="skeleton h-4 w-2/3"></div></div>
           }
-        } @else if (!items().length && (state() === 'ready' || state() === 'error')) {
+        } @else if (!items().length && state() === 'ready') {
           <div class="rounded-2xl border border-dashed border-line bg-white p-8 text-center">
             <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-light text-3xl text-brand"><app-icon name="star" /></span>
-            <p class="mt-2 font-semibold">No Apneyy reviews yet</p>
-            <p class="text-sm text-ink-3">Been here? Help the community by sharing your experience.</p>
+            <p class="mt-2 font-semibold">No rating yet</p>
+            <button type="button" class="mt-1 text-sm font-semibold text-brand hover:underline" (click)="write()">Be the first one to review</button>
+          </div>
+        } @else if (state() === 'error') {
+          <div class="rounded-2xl border border-dashed border-line bg-white p-8 text-center">
+            <p class="text-sm text-ink-3">We couldn’t load the reviews. Check your connection and try again.</p>
+            <button type="button" class="apneyy-btn-outline mt-4" (click)="load()">Try again</button>
           </div>
         }
         @for (r of items(); track r.id) {
@@ -90,6 +95,7 @@ export class ReviewsComponent {
   readonly returnUrl = input('/');
 
   readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly svc = inject(ReviewService);
   private readonly toast = inject(ToastService);
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -119,7 +125,7 @@ export class ReviewsComponent {
     });
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
     this.state.set('loading');
     try {
       const [summary, page] = await Promise.all([this.svc.summary(this.businessId()), this.svc.page(this.businessId(), null)]);
@@ -145,6 +151,17 @@ export class ReviewsComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Opens the review form, or the sign-in page first. */
+  async write(): Promise<void> {
+    await this.auth.start();
+    if (!this.auth.signedIn()) {
+      void this.router.navigate(['/login'], { queryParams: { next: this.returnUrl() + '#reviews' } });
+      return;
+    }
+    this.startWriting();
+    this.host.nativeElement.scrollIntoView({ block: 'start' });
   }
 
   startWriting(): void {

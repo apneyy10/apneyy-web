@@ -18,6 +18,12 @@ export interface DayHours {
 
 export type OpeningHours = Record<Weekday, DayHours>;
 
+/** From published Apneyy reviews only. */
+export interface Rating {
+  average: number;
+  count: number;
+}
+
 /** Compact card used by search, lists and carousels. */
 export interface DirectoryEntry {
   id: string;
@@ -34,8 +40,8 @@ export interface DirectoryEntry {
   /** Street line. Empty when the business hides its address. */
   street: string;
   phone: string;
-  /** From published Apneyy reviews only; null when there are none. */
-  rating: { average: number; count: number } | null;
+  /** Null when nobody has reviewed it; missing when we don't know. */
+  rating?: Rating | null;
   tags: string[];
   languages: string[];
   dietary: string[];
@@ -107,6 +113,8 @@ export interface PublicBusiness {
   licenseNumber: string;
   createdAt: number;
   updatedAt: number;
+  /** As of the last build. Null when nobody has reviewed it; missing when we don't know. */
+  rating?: Rating | null;
   cityKey: string;
 }
 
