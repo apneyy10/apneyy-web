@@ -8,7 +8,7 @@
     "prestart": "APNEYY_API_URL=http://localhost:8080 npm run data",
     "start": "ng serve",
     "prebuild": "npm run data",
-    "build": "ng build",
+    "build": "ng build && node scripts/prerender.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "serve:ssr": "node dist/apneyy-web/server/server.mjs",
