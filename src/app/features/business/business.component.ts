@@ -493,7 +493,7 @@ export class BusinessComponent {
     if (this.browser) {
       this.recent.push({
         id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, extraCategories: b.additionalCategories, city: b.address.city, state: b.address.state,
-        postalCode: b.address.postalCode, cityKey: b.cityKey, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
+        postalCode: b.address.postalCode, cityKey: b.cityKey, street: b.address.line1, phone: b.phone, rating: null, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
         services: b.services, connections: b.connections, priceRange: b.priceRange, photo: b.photos[0] || '', logo: b.logo, summary: b.description.slice(0, 160),
         hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt,
       });

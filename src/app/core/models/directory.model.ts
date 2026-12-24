@@ -31,6 +31,11 @@ export interface DirectoryEntry {
   state: string;
   postalCode: string;
   cityKey: string; // "nj/edison"
+  /** Street line. Empty when the business hides its address. */
+  street: string;
+  phone: string;
+  /** From published Apneyy reviews only; null when there are none. */
+  rating: { average: number; count: number } | null;
   tags: string[];
   languages: string[];
   dietary: string[];
