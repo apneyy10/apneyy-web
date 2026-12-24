@@ -78,5 +78,5 @@ Keeping the site fresh: create an **incoming webhook** in Amplify and
   `NODE_USE_ENV_PROXY=1`). Small icons are a Lucide subset in `shared/icons.ts`
   (`<app-icon name="phone" />`); category icons are Lucide names, and old emoji values in the
   admin catalog are ignored.
-- A business without photos shows its category photo with a category label, so it never looks
+- A business without photos shows a photo for its category (`<category>`, `<category>-2`, ... in `images.json`) labelled "Sample photo", so it never looks
   like a picture of the place itself.
