@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Rating } from '../core/models/directory.model';
+import { IconComponent } from './icon.component';
 
 /** The Apneyy rating of a business, or "No rating yet". Shows nothing while the rating isn't known. */
 @Component({
   selector: 'app-rating',
   standalone: true,
+  imports: [RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block text-sm' },
   template: `
@@ -14,10 +17,18 @@ import { Rating } from '../core/models/directory.model';
         {{ r.count.toLocaleString('en-US') }} {{ r.count === 1 ? 'rating' : 'ratings' }}
       </span>
     } @else if (rating() === null) {
-      <span class="text-ink-3">No rating yet</span>
+      <span class="flex flex-col items-start gap-1.5">
+        <span class="apneyy-no-rating"><app-icon name="star" [stroke]="2.5" /> No rating yet</span>
+        @if (slug()) {
+          <!-- Above the link that covers the whole card. -->
+          <a class="apneyy-first-review relative z-[2]" [routerLink]="['/business', slug()]" fragment="write-review"><app-icon name="pen-line" /> Be the first one to review</a>
+        }
+      </span>
     }
   `,
 })
 export class RatingComponent {
   readonly rating = input<Rating | null | undefined>();
+  /** The business's slug, to also invite the first review. */
+  readonly slug = input('');
 }

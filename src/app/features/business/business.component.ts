@@ -134,10 +134,9 @@ const LANGUAGE_CODES: Record<string, string> = {
                 @if (rating(); as r) {
                   <a [href]="'/business/' + b.slug + '/#reviews'" (click)="toReviews($event)" class="mt-3 inline-block hover:underline"><app-rating [rating]="r" /></a>
                 } @else if (rating() === null) {
-                  <div class="mt-3 flex flex-wrap items-center gap-x-2 text-sm">
+                  <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                     <app-rating [rating]="null" />
-                    <span class="text-ink-4" aria-hidden="true">·</span>
-                    <button type="button" class="font-semibold text-brand hover:underline" (click)="reviews()?.write()">Be the first one to review</button>
+                    <button type="button" class="apneyy-first-review" (click)="reviews()?.write()"><app-icon name="pen-line" /> Be the first one to review</button>
                   </div>
                 }
               </div>
