@@ -30,7 +30,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch()),
     // Data fetched while prerendering ships inside the page, so hydration doesn't
     // refetch it. The full directory is excluded: it's big and only search needs it.
-    provideClientHydration(withHttpTransferCacheOptions({ filter: req => !req.url.endsWith('/directory.json') && !req.url.endsWith('/cities.json') })),
+    provideClientHydration(withHttpTransferCacheOptions({ filter: req => !req.url.endsWith('/cities.json') })),
     {
       provide: APP_INITIALIZER,
       multi: true,

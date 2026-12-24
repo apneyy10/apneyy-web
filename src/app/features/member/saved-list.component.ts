@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { DataService } from '../../core/data/data.service';
+import { SearchService } from '../../core/data/search.service';
 import { SavedService } from '../../core/member/saved.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { DirectoryEntry } from '../../core/models/directory.model';
@@ -9,14 +9,19 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { IconComponent } from '../../shared/icon.component';
 
-/** Grid of saved businesses, drawn from the static directory. */
+/** Grid of saved businesses. */
 @Component({
   selector: 'app-saved-list',
   standalone: true,
   imports: [RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (!ready()) {
+    @if (failed()) {
+      <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-12 text-center">
+        <p class="text-ink-3">We couldn’t load your saved places. Check your connection and try again.</p>
+        <button type="button" class="apneyy-btn-primary mt-6" (click)="load()">Try again</button>
+      </div>
+    } @else if (!ready()) {
       <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">@for (i of [1, 2, 3]; track i) { <app-card-skeleton /> }</div>
     } @else if (list().length) {
       <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -35,15 +40,33 @@ import { IconComponent } from '../../shared/icon.component';
 export class SavedListComponent {
   private readonly auth = inject(AuthService);
   private readonly saved = inject(SavedService);
-  private readonly entries = signal<DirectoryEntry[] | null>(null);
-  readonly ready = computed(() => this.entries() !== null && this.auth.ready());
-
-  readonly list = computed(() => {
-    const byId = new Map((this.entries() ?? []).map(e => [e.id, e]));
-    return this.saved.ids().map(id => byId.get(id)).filter((e): e is DirectoryEntry => !!e);
-  });
+  private readonly search = inject(SearchService);
+  /** Cards by listing id; null once we know a listing is no longer live. */
+  private readonly cards = signal(new Map<string, DirectoryEntry | null>());
+  readonly failed = signal(false);
+  readonly ready = computed(() => this.auth.ready() && this.saved.ids().every(id => this.cards().has(id)));
+  readonly list = computed(() => this.saved.ids().map(id => this.cards().get(id)).filter((e): e is DirectoryEntry => !!e));
 
   constructor() {
-    if (isPlatformBrowser(inject(PLATFORM_ID))) inject(DataService).directory().subscribe(d => this.entries.set(d?.entries ?? []));
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+    effect(
+      () => {
+        this.saved.ids();
+        untracked(() => void this.load());
+      },
+      { allowSignalWrites: true }
+    );
+  }
+
+  async load(): Promise<void> {
+    const ids = this.saved.ids().filter(id => !this.cards().has(id));
+    if (!ids.length) return;
+    this.failed.set(false);
+    try {
+      const found = new Map((await this.search.cards(ids)).map(e => [e.id, e]));
+      this.cards.update(m => new Map([...m, ...ids.map(id => [id, found.get(id) ?? null] as const)]));
+    } catch {
+      this.failed.set(true);
+    }
   }
 }

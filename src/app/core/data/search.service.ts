@@ -1,0 +1,69 @@
+import { Injectable, inject } from '@angular/core';
+import { ApiError, ApiService } from '../api/api.service';
+import { DirectoryEntry } from '../models/directory.model';
+import { expandEntries } from '../util/entry.util';
+import { SearchFilters, toParams } from '../util/search.util';
+
+export interface SearchPage {
+  entries: DirectoryEntry[];
+  /** Listings that match in all, not just on this page. */
+  total: number;
+  /** True when no listing has every word, so these have only some of them. */
+  partial: boolean;
+  /** Listings per category with the other filters kept. Only on the first page. */
+  categories?: Record<string, number>;
+}
+
+export interface NameSuggestion {
+  name: string;
+  slug: string;
+  category: string;
+  city: string;
+  state: string;
+}
+
+const CARDS_PER_REQUEST = 100;
+const RETRY_AFTER_MS = [400, 1200];
+
+/** Searches the live listings through the API, so shoppers never download the whole directory. */
+@Injectable({ providedIn: 'root' })
+export class SearchService {
+  private readonly api = inject(ApiService);
+
+  async search(f: SearchFilters, origin: { lat: number; lng: number } | null, page: number, limit: number): Promise<SearchPage> {
+    const r = await this.get<Omit<SearchPage, 'entries'> & { items: Partial<DirectoryEntry>[] }>('/public/search', {
+      ...toParams(f),
+      // About 100 m is close enough to sort by, and says less about where the shopper is.
+      ...(origin ? { lat: origin.lat.toFixed(3), lng: origin.lng.toFixed(3) } : {}),
+      page,
+      limit,
+    });
+    const { items, ...rest } = r;
+    return { ...rest, entries: expandEntries(items) };
+  }
+
+  /** Businesses whose name has the typed words. */
+  async suggest(q: string): Promise<NameSuggestion[]> {
+    return (await this.get<{ items: NameSuggestion[] }>('/public/suggest', { q })).items;
+  }
+
+  /** Cards for known listings. Ones that are no longer live are missing from the answer. */
+  async cards(ids: string[]): Promise<DirectoryEntry[]> {
+    const parts: string[][] = [];
+    for (let i = 0; i < ids.length; i += CARDS_PER_REQUEST) parts.push(ids.slice(i, i + CARDS_PER_REQUEST));
+    const pages = await Promise.all(parts.map(p => this.get<{ items: Partial<DirectoryEntry>[] }>('/public/businesses/cards', { ids: p.join(',') })));
+    return pages.flatMap(p => expandEntries(p.items));
+  }
+
+  /** A busy moment on the server passes quickly, so try again before giving up. */
+  private async get<T>(path: string, params: Record<string, string | number>): Promise<T> {
+    for (let i = 0; ; i++) {
+      try {
+        return await this.api.get<T>(path, params);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status < 500 || i >= RETRY_AFTER_MS.length) throw e;
+        await new Promise(r => setTimeout(r, RETRY_AFTER_MS[i] * (0.75 + Math.random() / 2)));
+      }
+    }
+  }
+}
