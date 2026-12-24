@@ -24,6 +24,8 @@ import { LoadMoreDirective } from '../../core/ui/load-more.directive';
 import { COVERAGE } from '../../core/seo/coverage';
 
 const PAGE = 24;
+
+const hasFilters = (f: SearchFilters) => !!(f.categories.length + f.languages.length + f.dietary.length + f.services.length + f.price.length || f.group || f.openNow);
 /** The API stops here too. Nobody scrolls this far; filters get them there sooner. */
 const MAX_PAGES = 200;
 
@@ -72,7 +74,7 @@ const MAX_PAGES = 200;
         <!-- Toolbar -->
         <div class="flex flex-wrap items-center gap-2">
           <p class="mr-auto text-sm text-ink-2" aria-live="polite">
-            @if (loading()) { Loading businesses… } @else if (!failed()) { <strong class="text-ink">{{ total().toLocaleString() }}</strong> {{ total() === 1 ? 'result' : 'results' }} }
+            @if (loading()) { Loading businesses… } @else if (!failed()) { <strong class="text-ink">{{ total().toLocaleString() }}</strong> {{ nearby() ? 'nearby' : total() === 1 ? 'result' : 'results' }} }
           </p>
           <button type="button" class="apneyy-chip lg:hidden" data-tour="filters" (click)="sheet.set(true)">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4" /></svg>
@@ -130,7 +132,12 @@ const MAX_PAGES = 200;
               </div>
             </div>
           } @else {
-            @if (partial()) {
+            @if (nearbyNote(); as note) {
+              <div class="mb-4 rounded-2xl bg-sunk px-4 py-3 text-sm text-ink-3">
+                <p class="font-semibold text-ink">{{ note.title }}</p>
+                <p class="mt-0.5">{{ note.text }}</p>
+              </div>
+            } @else if (partial()) {
               <p class="mb-4 rounded-2xl bg-sunk px-4 py-3 text-sm text-ink-3">No listing matches every word you typed, so these match some of them.</p>
             }
             <div class="grid gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3" [class.opacity-50]="busy()" [attr.aria-busy]="busy()">
@@ -269,7 +276,22 @@ export class SearchComponent implements OnDestroy {
 
   readonly shown = computed(() => {
     const origin = this.origin();
-    return (this.pages() ?? []).flatMap(p => p.entries).map(entry => ({ entry, miles: origin ? distanceMiles(origin, entry) : null }));
+    return (this.pages() ?? []).flatMap(p => p.entries.map(entry => ({ entry, miles: p.miles ? (p.miles[entry.id] ?? null) : origin ? distanceMiles(origin, entry) : null })));
+  });
+  readonly nearby = computed(() => this.pages()?.[0]?.nearby ?? null);
+  /** The filters the results on screen are for. New ones apply when their answer lands. */
+  private readonly shownFor = signal<SearchFilters>(EMPTY_FILTERS);
+  /** Says plainly that these aren't what was asked for, and why they are shown. */
+  readonly nearbyNote = computed(() => {
+    const n = this.nearby();
+    if (!n) return null;
+    const f = this.shownFor();
+    const where = f.where.trim();
+    const what = f.q.trim() ? `“${f.q.trim()}”` : hasFilters(f) ? 'these filters' : '';
+    const title = what ? `No listing in ${where} matches ${what} yet` : `No listings in ${where} yet`;
+    if (!n.food) return { title, text: `These are the closest ones${n.here ? '' : ` to ${where}`}.` };
+    const near = `${n.here ? 'in' : 'near'} ${where}`;
+    return { title, text: `${n.matches ? `Here are the closest matches, then other places to eat ${near}.` : `Here are places to eat ${near}.`} We don’t have every menu yet, so call to ask about the dish.` };
   });
   readonly total = computed(() => this.pages()?.[0]?.total ?? 0);
   readonly partial = computed(() => !!this.pages()?.[0]?.partial);
@@ -361,6 +383,7 @@ export class SearchComponent implements OnDestroy {
     try {
       const page = await this.api.search(f, origin, 1, PAGE);
       if (run !== this.run) return;
+      this.shownFor.set(f);
       this.pages.set([page]);
       this.failed.set(false);
     } catch {
