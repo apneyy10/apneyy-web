@@ -49,7 +49,7 @@ import { FeaturesService } from '../core/ui/features.service';
           @if (e().nameNative) {
             <p class="text-sm text-ink-3">{{ e().nameNative }}</p>
           }
-          <p class="mt-0.5 hidden truncate text-sm text-ink-3 aslist:block">{{ place() }}</p>
+          <p class="mt-0.5 hidden text-sm leading-snug text-ink-3 aslist:block">{{ place() }}</p>
           <p class="mt-0.5 text-sm text-ink-2 aslist:hidden"><app-icon class="mr-0.5 text-ink-3" [name]="categoryIcon()" /> {{ categoryLabel() }} <span class="text-ink-4">·</span> {{ e().city }}, {{ e().state }}</p>
         </div>
         <div class="hidden flex-col items-start gap-1.5 aslist:flex">
