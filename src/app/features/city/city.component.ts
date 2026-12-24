@@ -38,7 +38,7 @@ const PAGE = 24;
         <h1 class="mt-3 animate-fade-up font-display text-4xl font-bold tracking-tight sm:text-5xl">{{ cat() ? catPlural() : 'Businesses' }} in {{ title() }}</h1>
         <p class="mt-3 text-white/75">
           @if (cat()) {
-            {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}, checked by our team.
+            {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}
           } @else {
             {{ data()?.entries?.length ?? 0 }} {{ data()?.entries?.length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}: food, shopping, services and community.
           }
@@ -139,7 +139,7 @@ export class CityComponent {
       const known = !!d && !!d.categoryCounts?.[cat];
       this.seo.set({
         title: `${plural} in ${city}, ${state}`,
-        description: `${n} ${plural.toLowerCase()} in ${city}, ${stateName(state)}, checked by the Apneyy team. Hours, phone numbers, directions and reviews.`,
+        description: `${n} ${plural.toLowerCase()} in ${city}, ${stateName(state)}. Hours, phone numbers, directions and reviews.`,
         path: `${base}/${cat}`,
         noindex: !known || !cityCategoryIndexable(n, Object.keys(d.categoryCounts ?? {}).length),
         jsonLd: [

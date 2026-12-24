@@ -21,7 +21,7 @@ const ROTATING = ['biryani', 'a mehndi artist', 'a gurdwara', 'fresh paneer', 'a
 
 const FAQ = [
   { q: 'What is Apneyy?', a: `Apneyy (“our own”) is a free directory of businesses across ${COVERAGE} that feel like home: restaurants, grocers, salons, wedding pros, temples, gurdwaras, services and more.` },
-  { q: 'Which businesses can be listed?', a: 'Any US business that is community-owned, sells food or products from back home, speaks our languages, or serves the community. Every listing is checked by our team before it goes live.' },
+  { q: 'Which businesses can be listed?', a: 'Any US business that is community-owned, sells food or products from back home, speaks our languages, or serves the community.' },
   { q: 'Is Apneyy free?', a: 'Yes. Searching is free for everyone, and businesses can list themselves for free.' },
   { q: 'How do I find places that speak my language?', a: 'Use the language filter on the search page, or tap a language on the home page, to find businesses where staff speak Hindi, Punjabi, Urdu, Bengali, Gujarati, Tamil, Telugu, Nepali and more.' },
   { q: 'I own a business. How do I get listed?', a: 'Create a free business account, add your details and photos, and our team will review it, usually within two business days.' },
@@ -61,7 +61,7 @@ const FAQ = [
         </h1>
         @if (features().homeSubtitle) {
           <p class="mx-auto mt-6 max-w-2xl animate-fade-up text-lg leading-relaxed text-ink-2 [animation-delay:160ms]">
-            Restaurants, grocers, salons, wedding pros, temples and everyday services across {{ coverage }}. Checked by our team, free for everyone.
+            Restaurants, grocers, salons, wedding pros, temples and everyday services across {{ coverage }}. Free for everyone.
           </p>
         }
         <div class="relative z-30 mx-auto mt-9 max-w-3xl animate-fade-up text-left [animation-delay:240ms]" data-tour="search">
@@ -328,7 +328,7 @@ export class HomeComponent implements OnDestroy {
   }));
 
   readonly why = [
-    { icon: 'badge-check', title: 'Checked by real people', body: 'Our team calls and verifies businesses before they go live, so you’re not chasing closed shops or wrong numbers.' },
+    { icon: 'badge-check', title: 'Real people behind it', body: 'Spotted a closed shop or a wrong number? Report it on the listing and our team will take a look.' },
     { icon: 'languages', title: 'Your language, your food', body: 'Filter by the languages staff speak and by Jain, halal, pure veg and more. Things big apps don’t ask.' },
     { icon: 'zap', title: 'Fast, free, no clutter', body: 'No sign-up needed to search. Save favourites in one tap and see who’s open right now, in their own time zone.' },
   ];
