@@ -13,6 +13,7 @@ import { CitySummary } from '../../core/models/directory.model';
 import { SearchPage, SearchService } from '../../core/data/search.service';
 import { EMPTY_FILTERS, SearchFilters, SortKey, fromParams, toParams } from '../../core/util/search.util';
 import { distanceMiles } from '../../core/util/text.util';
+import { SponsoredComponent } from './sponsored.component';
 import { DIETARY, PRICE_RANGES, SERVICES } from '../../core/constants/listing-options.constant';
 import { LANGUAGES } from '../../core/constants/languages.constant';
 import { BusinessCardComponent } from '../../shared/business-card.component';
@@ -31,7 +32,7 @@ const MAX_PAGES = 200;
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective, SponsoredComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="border-b border-line bg-white/60">
@@ -106,6 +107,7 @@ const MAX_PAGES = 200;
 
         <!-- Results -->
         <div class="mt-6" data-tour="results">
+          <app-sponsored [filters]="f()" />
           @if (loading()) {
             <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               @for (i of [1, 2, 3, 4, 5, 6]; track i) { <app-card-skeleton /> }

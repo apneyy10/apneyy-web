@@ -15,6 +15,8 @@ export class FeaturesService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(ApiService);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  /** Whether the paid plan is switched on. Only the live settings can turn it on. */
+  readonly paidPlan = signal(false);
   readonly flags = signal<Features>({ ...FEATURE_DEFAULTS });
 
   load(): Promise<void> {
@@ -29,7 +31,8 @@ export class FeaturesService {
 
   private async refresh(): Promise<void> {
     try {
-      const { siteFeatures } = await this.api.get<{ siteFeatures: { web?: unknown } | null }>('/public/settings');
+      const { siteFeatures, paidPlan } = await this.api.get<{ siteFeatures: { web?: unknown } | null; paidPlan?: boolean }>('/public/settings');
+      this.paidPlan.set(paidPlan === true);
       if (siteFeatures) this.flags.set(mergeFeatures(siteFeatures.web));
     } catch {
       // Offline or blocked: keep the build snapshot.

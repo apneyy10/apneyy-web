@@ -1,5 +1,5 @@
 import { ApiError, ApiService } from '../api/api.service';
-import { OpeningHours, PublicBusiness } from '../models/directory.model';
+import { DirectoryEntry, OpeningHours, PublicBusiness } from '../models/directory.model';
 import { ownPhotos } from '../util/entry.util';
 import { slugify } from '../util/text.util';
 
@@ -20,12 +20,17 @@ export async function fetchLiveBusiness(api: ApiService, slug: string): Promise<
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
   }
+  return { ...fromApiListing(d), slug };
+}
+
+/** A listing as the API sends it, in the shape the pages use. */
+export function fromApiListing(d: Record<string, any>): PublicBusiness {
   const a = d['address'] ?? {};
   const city = str(a.city);
   const state = str(a.state).toUpperCase();
   return {
     id: str(d['id']),
-    slug,
+    slug: str(d['slug']),
     name: str(d['name']),
     nameNative: str(d['nameNative']),
     category: str(d['category']) || 'other_service',
@@ -68,8 +73,20 @@ export async function fetchLiveBusiness(api: ApiService, slug: string): Promise<
     photos: ownPhotos(arr(d['photos'])),
     logo: str(d['logo']),
     licenseNumber: str(d['licenseNumber']),
+    indexable: d['indexable'] !== false,
+    claimable: d['claimable'] !== false,
     createdAt: millis(d['createdAt']),
     updatedAt: millis(d['updatedAt']),
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,
+  };
+}
+
+/** The compact card shape of a full listing. */
+export function toEntry(b: PublicBusiness): DirectoryEntry {
+  return {
+    id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, extraCategories: b.additionalCategories, city: b.address.city, state: b.address.state,
+    postalCode: b.address.postalCode, cityKey: b.cityKey, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
+    services: b.services, connections: b.connections, priceRange: b.priceRange, photo: b.photos[0] || '', logo: b.logo, summary: b.description.slice(0, 160),
+    hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt,
   };
 }

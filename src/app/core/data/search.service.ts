@@ -56,6 +56,11 @@ export class SearchService {
     return { ...rest, entries: expandEntries(items), ...(miles ? { miles } : {}) };
   }
 
+  /** Paid listings that fit a search. Asked once: the results are fine without them. */
+  async sponsored(params: Record<string, string>): Promise<DirectoryEntry[]> {
+    return expandEntries((await this.api.get<{ items: Partial<DirectoryEntry>[] }>('/public/sponsored', params)).items);
+  }
+
   /** Businesses whose name has the typed words. */
   async suggest(q: string): Promise<NameSuggestion[]> {
     return (await this.get<{ items: NameSuggestion[] }>('/public/suggest', { q })).items;

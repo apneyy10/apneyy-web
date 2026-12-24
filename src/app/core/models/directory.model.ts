@@ -100,6 +100,10 @@ export interface PublicBusiness {
   photos: string[];
   logo: string;
   licenseNumber: string;
+  /** False: search engines are asked to leave the page out. */
+  indexable?: boolean;
+  /** Nobody manages it yet, so its owner can ask to. */
+  claimable: boolean;
   createdAt: number;
   updatedAt: number;
   cityKey: string;
