@@ -35,11 +35,12 @@ export class LoadMoreDirective implements OnDestroy {
   /** Emit, then check again shortly: the row may still be in view after the new cards render. */
   private fire(): void {
     if (this.timer) return;
-    this.zone.run(() => this.appLoadMore.emit());
+    // Set first: the last cards can remove this row during emit, and ngOnDestroy must find the timer to clear it.
     this.timer = setTimeout(() => {
       this.timer = null;
       if (this.near) this.fire();
     }, 250);
+    this.zone.run(() => this.appLoadMore.emit());
   }
 
   ngOnDestroy(): void {
