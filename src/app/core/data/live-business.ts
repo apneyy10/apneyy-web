@@ -1,5 +1,6 @@
 import { ApiError, ApiService } from '../api/api.service';
 import { OpeningHours, PublicBusiness } from '../models/directory.model';
+import { ownPhotos } from '../util/entry.util';
 import { slugify } from '../util/text.util';
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -64,7 +65,7 @@ export async function fetchLiveBusiness(api: ApiService, slug: string): Promise<
     priceRange: str(d['priceRange']),
     paymentMethods: arr(d['paymentMethods']),
     featuredItems: Array.isArray(d['featuredItems']) ? d['featuredItems'] : [],
-    photos: arr(d['photos']),
+    photos: ownPhotos(arr(d['photos'])),
     logo: str(d['logo']),
     licenseNumber: str(d['licenseNumber']),
     createdAt: millis(d['createdAt']),

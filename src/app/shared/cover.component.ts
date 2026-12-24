@@ -14,8 +14,8 @@ const GRADIENTS: Record<string, string> = {
 };
 
 /**
- * A business's photo or, when it has none, a stock photo for its category (marked as such
- * so nobody mistakes it for the place itself).
+ * A business's photo or, when it has none, a stock photo for its category. That one is labelled
+ * "Sample photo" so nobody mistakes it for the place itself.
  */
 @Component({
   selector: 'app-cover',
@@ -35,9 +35,7 @@ const GRADIENTS: Record<string, string> = {
       </app-photo>
       @if (image()) {
         <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent"></div>
-        <span class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm">
-          <app-icon [name]="icon()" /> {{ label() }}
-        </span>
+        <span class="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">Sample photo</span>
       }
     }
   `,
@@ -46,6 +44,8 @@ export class CoverComponent {
   readonly src = input('');
   readonly alt = input('');
   readonly category = input('');
+  /** The listing's id: picks which of the category's sample photos it gets. */
+  readonly seed = input('');
   readonly eager = input(false);
   readonly iconSize = input('3.5rem');
   readonly sizes = input('(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 90vw');
@@ -54,7 +54,6 @@ export class CoverComponent {
 
   private readonly cats = inject(CategoryService);
   readonly icon = computed(() => this.cats.icon(this.category()));
-  readonly label = computed(() => this.cats.label(this.category()));
-  readonly image = computed(() => this.cats.image(this.category()));
+  readonly image = computed(() => this.cats.sampleImage(this.category(), this.seed()));
   readonly gradient = computed(() => GRADIENTS[this.cats.group(this.category())] ?? GRADIENTS['services']);
 }

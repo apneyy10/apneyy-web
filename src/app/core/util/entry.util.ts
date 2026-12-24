@@ -39,6 +39,15 @@ export function expandEntry(e: Partial<DirectoryEntry>): DirectoryEntry {
 
 export const expandEntries = (list: Partial<DirectoryEntry>[] | null | undefined): DirectoryEntry[] => (list ?? []).map(expandEntry);
 
+/**
+ * The first import (a spreadsheet) gave every listing generic pictures that aren't of the business. They
+ * came from these two hosts; owners' own uploads never do. scripts/listing-photos.mjs has the same rule.
+ */
+const GENERIC_PHOTO = /^https:\/\/(apneyyimages\.s3\.|drive\.google\.com\/)/;
+
+/** Only photos of the business itself. */
+export const ownPhotos = (photos: string[]): string[] => photos.filter(p => !GENERIC_PHOTO.test(p));
+
 const LOCAL = /^\/img\/l\/([0-9a-f]+)-960\.webp$/;
 
 /** srcset for a listing photo the build saved as WebP (null for any other URL). */

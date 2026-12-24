@@ -19,7 +19,7 @@ import { FeaturesService } from '../core/ui/features.service';
     <article class="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-lift">
       <a [routerLink]="['/business', e().slug]" (click)="markTransition($event)" class="absolute inset-0 z-[1] rounded-3xl" [attr.aria-label]="e().name + ', ' + categoryLabel() + ' in ' + e().city"></a>
       <div class="relative">
-        <app-cover class="aspect-[16/10]" [src]="e().photo" [alt]="e().name" [category]="e().category" [attr.data-vt]="e().slug" />
+        <app-cover class="aspect-[16/10]" [src]="e().photo" [alt]="e().name" [category]="e().category" [seed]="e().id" [attr.data-vt]="e().slug" />
         <div class="absolute left-3 top-3 flex flex-wrap gap-1.5">
           @if (open() === true) {
             <span class="apneyy-badge bg-white/95 text-green-800 shadow-sm"><span class="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-green-600"></span>Open now</span>

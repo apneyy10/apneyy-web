@@ -2,7 +2,8 @@ import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { DirectoryEntry } from '../models/directory.model';
 
-const KEY = 'apneyy_recent';
+/** A new key when the saved shape or photos change: cards saved under `apneyy_recent` hold the old generic photos. */
+const KEY = 'apneyy_recent_2';
 
 /** Recently viewed businesses, kept in this browser only. */
 @Injectable({ providedIn: 'root' })

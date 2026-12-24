@@ -25,7 +25,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleBusinesses } from './sample-data.mjs';
-import { optimizePhotos, prunePhotos } from './listing-photos.mjs';
+import { optimizePhotos, ownPhotos, prunePhotos } from './listing-photos.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'data');
@@ -238,7 +238,7 @@ function toPublicBusiness(raw) {
       .filter(i => str(i?.name))
       .slice(0, 12)
       .map(i => ({ name: str(i.name), price: str(i.price), description: str(i.description), isVeg: !!i.isVeg })),
-    photos: arr(raw.photos).slice(0, 10),
+    photos: ownPhotos(arr(raw.photos)).slice(0, 10),
     logo: str(raw.logo),
     licenseNumber: str(raw.licenseNumber),
     createdAt: toMillis(raw.createdAt),
