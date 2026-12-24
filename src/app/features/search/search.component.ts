@@ -79,9 +79,11 @@ const MAX_PAGES = 200;
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4" /></svg>
             Filters @if (activeCount()) { <span class="grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{{ activeCount() }}</span> }
           </button>
+          @if (hasHours() || f().openNow) {
           <button type="button" data-tour="open-now" class="apneyy-chip" [attr.aria-pressed]="f().openNow" (click)="patch({ openNow: !f().openNow })">
             <span class="h-2 w-2 rounded-full" [class]="f().openNow ? 'bg-green-600 animate-pulse-dot' : 'bg-ink-4'"></span> Open now
           </button>
+          }
           <label class="flex items-center gap-2 text-sm" data-tour="sort">
             <span class="text-ink-3">Sort</span>
             <select class="apneyy-select !w-auto !py-2" [ngModel]="f().sort" (ngModelChange)="setSort($event)" name="sort">
@@ -195,23 +197,27 @@ const MAX_PAGES = 200;
         </div>
       </fieldset>
 
+      @if (languages().length) {
       <fieldset>
         <legend class="mb-2.5 text-sm font-bold text-ink">Language spoken</legend>
         <div class="flex flex-wrap gap-1.5">
-          @for (l of languages; track l.code) {
+          @for (l of languages(); track l.code) {
             <button type="button" class="apneyy-chip !px-3 !py-1.5 !text-xs" [attr.aria-pressed]="f().languages.includes(l.name)" (click)="toggle('languages', l.name)">{{ l.name }}</button>
           }
         </div>
       </fieldset>
+      }
 
+      @if (dietary().length) {
       <fieldset>
         <legend class="mb-2.5 text-sm font-bold text-ink">Dietary</legend>
         <div class="flex flex-wrap gap-1.5">
-          @for (d of dietary; track d.id) {
+          @for (d of dietary(); track d.id) {
             <button type="button" class="apneyy-chip !px-3 !py-1.5 !text-xs" [attr.aria-pressed]="f().dietary.includes(d.id)" (click)="toggle('dietary', d.id)"><app-icon [name]="d.icon || 'leaf'" /> {{ d.label }}</button>
           }
         </div>
       </fieldset>
+      }
 
       @if (features().listingPrice) {
       <fieldset>
@@ -224,14 +230,16 @@ const MAX_PAGES = 200;
       </fieldset>
       }
 
+      @if (services().length) {
       <fieldset>
         <legend class="mb-2.5 text-sm font-bold text-ink">Services</legend>
         <div class="flex flex-wrap gap-1.5">
-          @for (s of services; track s.id) {
+          @for (s of services(); track s.id) {
             <button type="button" class="apneyy-chip !px-3 !py-1.5 !text-xs" [attr.aria-pressed]="f().services.includes(s.id)" (click)="toggle('services', s.id)">{{ s.label }}</button>
           }
         </div>
       </fieldset>
+      }
     </ng-template>
   `,
 })
@@ -247,11 +255,17 @@ export class SearchComponent implements OnDestroy {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   readonly PAGE = PAGE;
-  readonly languages = LANGUAGES.filter(l => l.code !== 'other');
-  readonly dietary = DIETARY;
   readonly prices = PRICE_RANGES;
-  readonly features = inject(FeaturesService).flags;
-  readonly services = SERVICES.filter(s => !s.foodOnly || ['dine_in', 'takeout', 'catering', 'buffet'].includes(s.id));
+  private readonly featuresSvc = inject(FeaturesService);
+  readonly features = this.featuresSvc.flags;
+  readonly hasHours = this.featuresSvc.hasHours;
+  /** Only choices that some listing matches; every listing has English, so alone it filters nothing. */
+  readonly languages = computed(() => {
+    const some = LANGUAGES.filter(l => l.code !== 'other' && this.featuresSvc.used('languages', l.name));
+    return some.length > 1 ? some : [];
+  });
+  readonly dietary = computed(() => DIETARY.filter(d => this.featuresSvc.used('dietary', d.id)));
+  readonly services = computed(() => SERVICES.filter(s => !s.foodOnly || ['dine_in', 'takeout', 'catering', 'buffet'].includes(s.id)).filter(s => this.featuresSvc.used('services', s.id)));
 
   readonly f = signal<SearchFilters>(fromParams(this.route.snapshot.queryParams));
   /** Result pages loaded so far for the current search; null until the first answer. */

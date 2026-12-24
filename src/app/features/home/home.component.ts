@@ -69,7 +69,7 @@ const FAQ = [
         </div>
         <div class="mt-5 flex animate-fade-up flex-wrap justify-center gap-2 [animation-delay:320ms]">
           <span class="py-2 text-sm text-ink-3">Popular:</span>
-          @for (p of popular; track p.label) {
+          @for (p of popular(); track p.label) {
             <a [routerLink]="'/search'" [queryParams]="p.params" class="apneyy-chip !bg-white/80 !py-1.5 backdrop-blur"><app-icon class="text-brand" [name]="p.icon" /> {{ p.label }}</a>
           }
         </div>
@@ -208,9 +208,9 @@ const FAQ = [
         <p class="apneyy-eyebrow">Eat the way you eat</p>
         <h2 id="diet-h" class="apneyy-h2 mt-1">Food that respects your plate</h2>
       </div>
-      <div class="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-        @for (d of diets; track d.id; let i = $index) {
-          <a [routerLink]="'/search'" [queryParams]="{ diet: d.id }" [appReveal]="i" class="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl border border-line bg-ink p-5 text-white transition hover:-translate-y-1 hover:shadow-lift sm:aspect-[4/3]">
+      <div class="mt-8 grid grid-cols-2 gap-3" [class]="diets().length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-4'">
+        @for (d of diets(); track d.id; let i = $index) {
+          <a [routerLink]="'/search'" [queryParams]="d.params" [appReveal]="i" class="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl border border-line bg-ink p-5 max-md:last:odd:col-span-2 max-md:last:odd:aspect-[2/1] text-white transition hover:-translate-y-1 hover:shadow-lift sm:aspect-[4/3]">
             <app-photo class="absolute inset-0 -z-10" [key]="'diet/' + d.id" sizes="(min-width: 768px) 25vw, 50vw" imgClass="transition duration-700 group-hover:scale-110" />
             <div class="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
             <span class="mb-auto grid h-10 w-10 place-items-center rounded-xl bg-white/90 text-xl text-brand shadow-sm"><app-icon [name]="d.icon" /></span>
@@ -290,7 +290,8 @@ export class HomeComponent implements OnDestroy {
   readonly languages = LANGUAGES.filter(l => l.code !== 'other' && l.code !== 'en');
   readonly businessUrl = environment.businessPortalUrl;
   readonly faq = FAQ;
-  readonly features = inject(FeaturesService).flags;
+  private readonly featuresSvc = inject(FeaturesService);
+  readonly features = this.featuresSvc.flags;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly floaters = [
@@ -302,28 +303,41 @@ export class HomeComponent implements OnDestroy {
     { key: 'cat/quick_service', x: '2%', y: '41%', d: '2.6s' },
   ];
 
-  readonly popular = [
+  readonly popular = computed(() => [
     { label: 'Biryani', icon: 'cooking-pot', params: { q: 'biryani' } },
     { label: 'Dosa', icon: 'utensils-crossed', params: { q: 'dosa' } },
-    { label: 'Halal', icon: 'badge-check', params: { diet: 'halal' } },
-    { label: 'Jain food', icon: 'hand-heart', params: { diet: 'jain' } },
+    { label: 'Halal', icon: 'badge-check', params: this.dietSearch('halal') ?? {} },
+    this.featuresSvc.used('dietary', 'jain')
+      ? { label: 'Jain food', icon: 'hand-heart', params: { diet: 'jain' } }
+      : { label: 'Vegetarian', icon: 'salad', params: { q: 'vegetarian' } },
     { label: 'Threading', icon: 'sparkles', params: { q: 'threading' } },
     { label: 'Mithai', icon: 'candy', params: { cat: 'sweets_mithai' } },
     { label: 'Grocery', icon: 'shopping-cart', params: { cat: 'grocery_store' } },
-  ];
+  ]);
 
-  readonly diets = [
+  private readonly allDiets = [
     { id: 'pure_veg', label: 'Pure veg', icon: 'salad', hint: 'No meat, no eggs' },
     { id: 'jain', label: 'Jain', icon: 'hand-heart', hint: 'Jain-friendly menus' },
     { id: 'halal', label: 'Halal', icon: 'badge-check', hint: 'Certified or halal meat' },
     { id: 'vegan', label: 'Vegan', icon: 'sprout', hint: 'Plant-based options' },
   ];
+  /** Until listings say what they serve, a diet searches business names instead; one that finds no food place is left out. */
+  readonly diets = computed(() => this.allDiets.flatMap(d => {
+    const params = this.dietSearch(d.id);
+    return params ? [{ ...d, params }] : [];
+  }));
 
   readonly why = [
     { icon: 'badge-check', title: 'Checked by real people', body: 'Our team calls and verifies businesses before they go live, so you’re not chasing closed shops or wrong numbers.' },
     { icon: 'languages', title: 'Your language, your food', body: 'Filter by the languages staff speak and by Jain, halal, pure veg and more. Things big apps don’t ask.' },
     { icon: 'zap', title: 'Fast, free, no clutter', body: 'No sign-up needed to search. Save favourites in one tap and see who’s open right now, in their own time zone.' },
   ];
+
+  private dietSearch(id: string): Record<string, string> | null {
+    if (this.featuresSvc.used('dietary', id)) return { diet: id };
+    const words: Record<string, string> = { pure_veg: 'vegetarian', halal: 'halal', vegan: 'vegan' };
+    return words[id] ? { q: words[id] } : null;
+  }
 
   readonly visibleCats = computed(() => {
     const g = this.group();
@@ -406,7 +420,7 @@ export class HomeComponent implements OnDestroy {
 
   countFor(id: string): string {
     const n = this.home()?.categoryCounts[id] ?? 0;
-    return n ? `${n} ${n === 1 ? 'place' : 'places'}` : 'Coming soon';
+    return n ? `${n.toLocaleString('en-US')} ${n === 1 ? 'place' : 'places'}` : 'Coming soon';
   }
 
   langCount(name: string): string {

@@ -1,9 +1,18 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { Features, FEATURE_DEFAULTS, mergeFeatures } from '../config/features';
 import { ApiService } from '../api/api.service';
+
+/** Filter choices that at least one listing matches, as of the last build. */
+export interface UsedFilters {
+  languages: string[];
+  dietary: string[];
+  services: string[];
+  /** Some listing has opening hours, so "Open now" can find something. */
+  hours: boolean;
+}
 
 /**
  * Which optional sections are shown. Starts from the build snapshot so prerendered
@@ -17,9 +26,21 @@ export class FeaturesService {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly flags = signal<Features>({ ...FEATURE_DEFAULTS });
 
+  /** Null until known (or on an older build): then every filter is offered. */
+  private readonly filters = signal<UsedFilters | null>(null);
+  readonly hasHours = computed(() => this.filters()?.hours ?? true);
+
+  /** Whether any listing matches this filter choice. */
+  used(kind: 'languages' | 'dietary' | 'services', value: string): boolean {
+    return this.filters()?.[kind]?.includes(value) ?? true;
+  }
+
   load(): Promise<void> {
-    const snapshot = firstValueFrom(this.http.get<{ web?: unknown }>('/data/features.json'))
-      .then(r => this.flags.set(mergeFeatures(r?.web)))
+    const snapshot = firstValueFrom(this.http.get<{ web?: unknown; filters?: UsedFilters }>('/data/features.json'))
+      .then(r => {
+        this.flags.set(mergeFeatures(r?.web));
+        this.filters.set(r?.filters ?? null);
+      })
       .catch(() => undefined);
     if (this.browser) {
       void snapshot.then(() => setTimeout(() => this.refresh(), 0));

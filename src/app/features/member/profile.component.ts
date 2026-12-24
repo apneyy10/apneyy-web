@@ -23,7 +23,7 @@ import { SavedListComponent } from './saved-list.component';
       </div>
 
       @if (auth.user() && !auth.user()!.emailVerified && auth.user()!.email) {
-        <p class="mt-6 rounded-2xl bg-saffron-light px-4 py-3 text-sm text-saffron-ink">Please confirm your email. We sent a link to {{ auth.user()!.email }}.</p>
+        <p class="mt-6 rounded-2xl bg-saffron-light px-4 py-3 text-sm text-saffron-ink">Your email {{ auth.user()!.email }} isn’t confirmed yet. If you got a confirmation link from us, open it to finish.</p>
       }
 
       <section id="saved" class="mt-10 scroll-mt-24">
