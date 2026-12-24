@@ -78,7 +78,8 @@ makes about 16,500 pages and 1.6 GB in 5 minutes; Amplify stops at 5 GB.
 - Listings show as a list on phones (photo, address, Call button) and as tiles on bigger screens. The
   list/tile switch overrides that and is remembered in the browser. CSS picks the layout (`aslist:` and
   `listgrid:` in `tailwind.config.js`), so prerendered pages are right before scripts run.
-- The list shows a rating only for places with published Apneyy reviews.
+- Ratings come only from published Apneyy reviews; other places say "No rating yet". Lists have the rating
+  from the build or the search, and a business page updates it when its reviews load.
 - Guided tours: a home tour and a search tour run once per browser; "Take the quick tour" in the
   footer replays them.
 - Imagery: no emoji. Category, diet and hero pictures are Unsplash photos (Unsplash licence,

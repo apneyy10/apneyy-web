@@ -1,5 +1,5 @@
 import { FeaturesService } from '../../core/ui/features.service';
-import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, PLATFORM_ID, computed, inject, signal, viewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -22,6 +22,7 @@ import { SaveButtonComponent } from '../../shared/save-button.component';
 import { CarouselComponent } from '../../shared/carousel.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { LightboxComponent } from './lightbox.component';
+import { RatingComponent } from '../../shared/rating.component';
 import { ReviewsComponent } from './reviews.component';
 import { ReportDialogComponent } from './report-dialog.component';
 import { environment } from '../../../environments/environment';
@@ -38,7 +39,7 @@ const LANGUAGE_CODES: Record<string, string> = {
 @Component({
   selector: 'app-business',
   standalone: true,
-  imports: [RouterLink, RevealDirective, CoverComponent, SaveButtonComponent, CarouselComponent, BusinessCardComponent, LightboxComponent, ReviewsComponent, ReportDialogComponent, IconComponent],
+  imports: [RouterLink, RevealDirective, CoverComponent, SaveButtonComponent, CarouselComponent, BusinessCardComponent, LightboxComponent, ReviewsComponent, RatingComponent, ReportDialogComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (loaded().state) {
@@ -128,8 +129,17 @@ const LANGUAGE_CODES: Record<string, string> = {
                   @if (status()) { <span>{{ status() }}</span> <span class="text-ink-4" aria-hidden="true">·</span> }
                   <span>{{ b.address.city }}, {{ b.address.state }}</span>
                   @if (features().listingPrice && b.priceRange) { <span class="text-ink-4" aria-hidden="true">·</span> <span class="font-semibold">{{ b.priceRange }}</span> }
-                  <a href="#reviews" class="font-semibold text-brand hover:underline">Apneyy reviews</a>
+                  @if (rating() === undefined) { <a [href]="'/business/' + b.slug + '/#reviews'" (click)="toReviews($event)" class="font-semibold text-brand hover:underline">Apneyy reviews</a> }
                 </div>
+                @if (rating(); as r) {
+                  <a [href]="'/business/' + b.slug + '/#reviews'" (click)="toReviews($event)" class="mt-3 inline-block hover:underline"><app-rating [rating]="r" /></a>
+                } @else if (rating() === null) {
+                  <div class="mt-3 flex flex-wrap items-center gap-x-2 text-sm">
+                    <app-rating [rating]="null" />
+                    <span class="text-ink-4" aria-hidden="true">·</span>
+                    <button type="button" class="font-semibold text-brand hover:underline" (click)="reviews()?.write()">Be the first one to review</button>
+                  </div>
+                }
               </div>
             </div>
 
@@ -220,7 +230,10 @@ const LANGUAGE_CODES: Record<string, string> = {
               </section>
             }
 
-            <app-reviews [businessId]="b.id" [returnUrl]="'/business/' + b.slug" />
+            <!-- A new instance per business: moving on to a similar one must not keep the old reviews. -->
+            @for (id of [b.id]; track id) {
+              <app-reviews [businessId]="id" [returnUrl]="'/business/' + b.slug" />
+            }
           </div>
 
           <!-- Side -->
@@ -370,6 +383,13 @@ export class BusinessComponent {
     return l.state === 'ok' ? l.similar : [];
   });
 
+  readonly reviews = viewChild(ReviewsComponent);
+  /** The current rating once the reviews have loaded, else the one from the last build. */
+  readonly rating = computed(() => {
+    const now = this.reviews()?.summary();
+    return now ? (now.count ? now : null) : this.b()?.rating;
+  });
+
   readonly categoryLabel = computed(() => this.cats.label(this.b()?.category ?? ''));
   readonly categoryIcon = computed(() => this.cats.icon(this.b()?.category ?? ''));
   readonly isFood = computed(() => this.cats.group(this.b()?.category ?? '') === 'food');
@@ -493,11 +513,16 @@ export class BusinessComponent {
     if (this.browser) {
       this.recent.push({
         id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, extraCategories: b.additionalCategories, city: b.address.city, state: b.address.state,
-        postalCode: b.address.postalCode, cityKey: b.cityKey, street: b.address.line1, phone: b.phone, rating: null, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
+        postalCode: b.address.postalCode, cityKey: b.cityKey, street: b.address.line1, phone: b.phone, rating: b.rating, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
         services: b.services, connections: b.connections, priceRange: b.priceRange, photo: b.photos[0] || '', logo: b.logo, summary: b.description.slice(0, 160),
         hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt,
       });
     }
+  }
+
+  toReviews(e: Event): void {
+    e.preventDefault();
+    document.getElementById('reviews')?.scrollIntoView();
   }
 
   private schema(b: PublicBusiness): object {
