@@ -1,102 +1,42 @@
 import { Injectable, inject } from '@angular/core';
-import { firebase } from '../firebase/firebase';
-import { AuthService } from '../auth/auth.service';
-import { Review, ReportReason } from '../models/member.model';
+import { ApiService } from '../api/api.service';
+import { ReportReason, Review } from '../models/member.model';
 
 export interface ReviewPage {
   items: Review[];
-  cursor: unknown | null;
+  cursor: string | null;
 }
 
-function toDate(v: unknown): Date | null {
-  return v && typeof (v as { toDate?: () => Date }).toDate === 'function' ? (v as { toDate: () => Date }).toDate() : null;
-}
+type Row = Omit<Review, 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt?: string };
 
-/**
- * Reviews and problem reports. Ratings come from a Firestore aggregate query
- * (billed as one read per 1,000 reviews), and reviews load in pages of 5 only
- * when the reviews section scrolls into view.
- */
+const toReview = (r: Row): Review => ({ ...r, createdAt: new Date(r.createdAt), updatedAt: r.updatedAt ? new Date(r.updatedAt) : null });
+
+/** Reviews and problem reports. Reviews load in pages of 5, when the section scrolls into view. */
 @Injectable({ providedIn: 'root' })
 export class ReviewService {
-  private readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
 
   async summary(businessId: string): Promise<{ count: number; average: number }> {
-    const { db, fs } = await firebase();
-    const q = fs.query(fs.collection(db, 'reviews'), fs.where('businessId', '==', businessId), fs.where('status', '==', 'published'));
-    const snap = await fs.getAggregateFromServer(q, { count: fs.count(), average: fs.average('rating') });
-    const d = snap.data();
-    return { count: d.count, average: d.average ?? 0 };
+    return this.api.get(`/public/businesses/${encodeURIComponent(businessId)}/rating`);
   }
 
-  async page(businessId: string, cursor: unknown | null, size = 5): Promise<ReviewPage> {
-    const { db, fs } = await firebase();
-    const parts = [
-      fs.where('businessId', '==', businessId),
-      fs.where('status', '==', 'published'),
-      fs.orderBy('createdAt', 'desc'),
-      ...(cursor ? [fs.startAfter(cursor)] : []),
-      fs.limit(size),
-    ];
-    const snap = await fs.getDocs(fs.query(fs.collection(db, 'reviews'), ...(parts as never[])));
-    const items = snap.docs.map(d => this.map(d.id, d.data()));
-    return { items, cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1] : null };
+  async page(businessId: string, cursor: string | null, limit = 5): Promise<ReviewPage> {
+    const page = await this.api.get<{ items: Row[]; cursor: string | null }>(`/public/businesses/${encodeURIComponent(businessId)}/reviews`, { cursor, limit });
+    return { items: page.items.map(toReview), cursor: page.cursor };
   }
 
-  /** The signed-in user's own review of this business, if any (1 read). */
+  /** The signed-in shopper's own review of this business, if any. */
   async mine(businessId: string): Promise<Review | null> {
-    const u = this.auth.user();
-    if (!u) return null;
-    const { db, fs } = await firebase();
-    try {
-      const snap = await fs.getDoc(fs.doc(db, 'reviews', `${businessId}_${u.uid}`));
-      return snap.exists() ? this.map(snap.id, snap.data()) : null;
-    } catch {
-      return null;
-    }
+    const { review } = await this.api.get<{ review: Row | null }>(`/me/reviews/${encodeURIComponent(businessId)}`);
+    return review ? toReview(review) : null;
   }
 
-  async save(businessId: string, rating: number, text: string, existing: Review | null): Promise<Review> {
-    const u = this.auth.user();
-    if (!u) throw new Error('Not signed in');
-    const { db, fs } = await firebase();
-    const ref = fs.doc(db, 'reviews', `${businessId}_${u.uid}`);
-    const clean = text.trim().slice(0, 1000);
-    if (existing) {
-      await fs.updateDoc(ref, { rating, text: clean, updatedAt: fs.serverTimestamp() });
-      return { ...existing, rating, text: clean, updatedAt: new Date() };
-    }
-    const displayName = (this.auth.member()?.displayName || u.displayName || 'Apneyy member').slice(0, 80);
-    await fs.setDoc(ref, { businessId, uid: u.uid, displayName, rating, text: clean, status: 'published', createdAt: fs.serverTimestamp() });
-    return { id: ref.id, businessId, uid: u.uid, displayName, rating, text: clean, status: 'published', createdAt: new Date(), updatedAt: null };
+  /** Writes or edits their one review of this business. */
+  async save(businessId: string, rating: number, text: string): Promise<Review> {
+    return toReview(await this.api.put<Row>(`/me/reviews/${encodeURIComponent(businessId)}`, { rating, text }));
   }
 
-  async report(businessId: string, businessName: string, reason: ReportReason, details: string): Promise<void> {
-    const u = this.auth.user();
-    if (!u) throw new Error('Not signed in');
-    const { db, fs } = await firebase();
-    await fs.addDoc(fs.collection(db, 'listingReports'), {
-      businessId,
-      businessName: businessName.slice(0, 150),
-      reason,
-      details: details.trim().slice(0, 1000),
-      uid: u.uid,
-      status: 'open',
-      createdAt: fs.serverTimestamp(),
-    });
-  }
-
-  private map(id: string, d: Record<string, unknown>): Review {
-    return {
-      id,
-      businessId: String(d['businessId'] ?? ''),
-      uid: String(d['uid'] ?? ''),
-      displayName: String(d['displayName'] ?? 'Apneyy member'),
-      rating: Number(d['rating'] ?? 0),
-      text: String(d['text'] ?? ''),
-      status: (d['status'] as Review['status']) ?? 'published',
-      createdAt: toDate(d['createdAt']),
-      updatedAt: toDate(d['updatedAt']),
-    };
+  async report(businessId: string, reason: ReportReason, details: string): Promise<void> {
+    await this.api.post('/me/reports', { businessId, reason, details });
   }
 }

@@ -8,8 +8,7 @@ const MAX_SAVED = 200;
 
 /**
  * Saved businesses. Guests keep them in this browser; once signed in they live on
- * members/{uid}.savedIds (already loaded with the profile, so no extra reads) and
- * any guest saves are merged in.
+ * the profile and any guest saves are merged in.
  */
 @Injectable({ providedIn: 'root' })
 export class SavedService {

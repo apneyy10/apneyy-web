@@ -3,7 +3,7 @@
  * 'pending'; staff review, edit, approve ('verified') or reject them in the
  * support portal. Only 'verified' events are public.
  * Same file as apneyy-admin src/app/core/models/event.model.ts (plus the extras
- * at the bottom). Keep categories and limits in step with firestore.rules.
+ * at the bottom). Keep categories and limits in step with apneyy-api.
  */
 export type EventStatus = 'pending' | 'verified' | 'rejected';
 export type EventSource = 'member' | 'staff';
@@ -203,16 +203,15 @@ export function fromJson(e: EventJson): CommunityEvent {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const date = (v: unknown): Date | null =>
-  v && typeof (v as { toDate?: () => Date }).toDate === 'function' ? (v as { toDate: () => Date }).toDate() : null;
+const date = (v: unknown): Date | null => (typeof v === 'string' && v ? new Date(v) : null);
 
-/** A Firestore document (client SDK) as a CommunityEvent. */
-export function fromFirestore(id: string, x: Record<string, any>): CommunityEvent {
+/** An event from the API as a CommunityEvent. */
+export function fromApi(x: Record<string, any>): CommunityEvent {
   const v = x['venue'] ?? {};
   const o = x['organizer'] ?? {};
   const start = date(x['startAt']) ?? new Date(0);
   return {
-    id,
+    id: str(x['id']),
     title: str(x['title']),
     description: str(x['description']),
     category: (str(x['category']) || 'other') as EventCategory,

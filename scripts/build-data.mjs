@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 /**
- * Builds the static directory that the public site reads instead of Firestore.
+ * Builds the static directory that the public site reads.
  *
- * Runs before every build (npm "prebuild"). It makes one paged REST query for
- * businesses with status == 'verified' plus one read of categories/catalog, and
- * writes small JSON files under public/data/. Visitors browsing, searching and
- * filtering then cost zero Firestore reads; the CDN serves everything.
+ * Runs before every build (npm "prebuild"). It reads every live
+ * listing, the approved events and the settings from the Apneyy API, and writes
+ * small JSON files under public/data/. Visitors browsing, searching and
+ * filtering are then served entirely by the CDN.
  *
  * Also writes public/sitemap.xml and prerender-routes.txt (one prerendered page
  * per business, category and city).
  *
  * Env:
  *   SITE_URL             Canonical origin, default https://apneyy.com
+ *   APNEYY_API_URL       The API to read, default `apiUrl` in src/environments/environment.ts
  *   APNEYY_SAMPLE_DATA=1 Use the bundled sample businesses (preview deployments only)
- *   APNEYY_FROM_LIVE=1   Reuse the live site's published listings (local testing, no Firestore reads)
+ *   APNEYY_FROM_LIVE=1   Reuse the live site's published listings (local testing without the API)
  *
- * If Firestore can't be read (e.g. the free daily read quota is used up) the build
+ * If the API can't be read the build
  * reuses the listings the live site published last time (public/data/snapshot.json).
  * If that isn't available either the build stops, so the current site stays up.
  * It never falls back to sample data on its own.
@@ -29,99 +30,40 @@ import { optimizePhotos, prunePhotos } from './listing-photos.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'data');
 
-const PROJECT_ID = 'apneyy-5cb5d';
-const API_KEY = 'AIzaSyAB-RwsOZVsIBSPL1MY43yuT4YLyxQ405E';
-const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const API_URL = (process.env.APNEYY_API_URL || /apiUrl: '([^']*)'/.exec(readFileSync(join(ROOT, 'src/environments/environment.ts'), 'utf8'))?.[1] || '').replace(/\/+$/, '');
 const SITE_URL = (process.env.SITE_URL || 'https://apneyy.com').replace(/\/+$/, '');
 const USE_SAMPLE = process.env.APNEYY_SAMPLE_DATA === '1';
-const PAGE_SIZE = 300;
 
-// ---------------------------------------------------------------------------
-// Firestore REST decoding
-// ---------------------------------------------------------------------------
-function decodeValue(v) {
-  if (!v || typeof v !== 'object') return null;
-  if ('stringValue' in v) return v.stringValue;
-  if ('integerValue' in v) return Number(v.integerValue);
-  if ('doubleValue' in v) return Number(v.doubleValue);
-  if ('booleanValue' in v) return v.booleanValue;
-  if ('nullValue' in v) return null;
-  if ('timestampValue' in v) return v.timestampValue;
-  if ('referenceValue' in v) return v.referenceValue;
-  if ('geoPointValue' in v) return { lat: v.geoPointValue.latitude, lng: v.geoPointValue.longitude };
-  if ('arrayValue' in v) return (v.arrayValue.values || []).map(decodeValue);
-  if ('mapValue' in v) return decodeFields(v.mapValue.fields || {});
-  return null;
-}
-
-function decodeFields(fields) {
-  const out = {};
-  for (const [k, v] of Object.entries(fields)) out[k] = decodeValue(v);
-  return out;
-}
-
-async function fetchJson(url, init) {
-  const res = await fetch(url, init);
-  const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    const msg = body?.error?.message || body?.[0]?.error?.message || res.statusText;
-    const err = new Error(`${res.status} ${msg}`);
-    err.status = res.status;
-    throw err;
-  }
-  return body;
+async function api(path) {
+  if (!API_URL) throw new Error('apiUrl is not set in src/environments/environment.ts');
+  const res = await fetch(API_URL + path, { signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return res.json();
 }
 
 async function fetchVerifiedBusinesses() {
   const all = [];
-  let last = null;
-  for (;;) {
-    const structuredQuery = {
-      from: [{ collectionId: 'businesses' }],
-      where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'verified' } } },
-      orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }],
-      limit: PAGE_SIZE,
-    };
-    if (last) structuredQuery.startAt = { values: [{ referenceValue: last }], before: false };
-    const rows = await fetchJson(`${BASE}:runQuery?key=${API_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ structuredQuery }),
-    });
-    const docs = rows.filter(r => r.document).map(r => r.document);
-    for (const d of docs) {
-      all.push({ id: d.name.split('/').pop(), ...decodeFields(d.fields || {}), _updateTime: d.updateTime });
-    }
-    if (docs.length < PAGE_SIZE) break;
-    last = docs[docs.length - 1].name;
-  }
+  let after = '';
+  do {
+    const page = await api(`/public/businesses?limit=500${after && `&after=${encodeURIComponent(after)}`}`);
+    all.push(...page.items);
+    after = page.next || '';
+  } while (after);
   return all;
 }
 
 /**
- * Approved community events that haven't ended. The Events page also listens
- * live, so this snapshot only gives it a fast, prerendered first view.
- * Never fails the build (before the events rules are deployed this is a 403).
+ * Approved community events that haven't ended. The Events page keeps
+ * itself current, so this snapshot only gives it a fast, prerendered first view.
+ * Never fails the build.
  */
 async function fetchEvents() {
   try {
-    const rows = await fetchJson(`${BASE}:runQuery?key=${API_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: 'events' }],
-          where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'verified' } } },
-          limit: 500,
-        },
-      }),
-    });
+    const { items } = await api('/public/events');
     const now = Date.now();
     const s = v => (typeof v === 'string' ? v : '');
     const n = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-    return rows
-      .filter(r => r.document)
-      .map(r => ({ id: r.document.name.split('/').pop(), ...decodeFields(r.document.fields || {}) }))
+    return items
       .filter(e => e.startAt && e.endAt && Date.parse(e.endAt) >= now)
       .map(e => {
         const v = e.venue || {};
@@ -153,33 +95,20 @@ async function fetchEvents() {
   }
 }
 
-/** Show/hide switches the admin portal saves in categories/siteFeatures. */
-async function fetchFeatures() {
+/** The category list and the show/hide switches admins set in the support portal. */
+async function fetchSettings() {
   try {
-    const doc = await fetchJson(`${BASE}/categories/siteFeatures?key=${API_KEY}`);
-    const data = decodeFields(doc.fields || {});
-    return data.web && typeof data.web === 'object' ? data.web : null;
+    const { catalog, siteFeatures } = await api('/public/settings');
+    return { catalog, features: siteFeatures?.web ?? null };
   } catch (e) {
-    if (e.status !== 404) console.warn(`[data] categories/siteFeatures not read (${e.message}); using default sections.`);
-    return null;
-  }
-}
-
-async function fetchCatalog() {
-  try {
-    const doc = await fetchJson(`${BASE}/categories/catalog?key=${API_KEY}`);
-    const data = decodeFields(doc.fields || {});
-    return Array.isArray(data.items) ? data.items : null;
-  } catch (e) {
-    if (e.status !== 404) console.warn(`[data] categories/catalog not read (${e.message}); using built-in categories.`);
-    return null;
+    console.warn(`[data] settings not read (${e.message}); using built-in categories and default sections.`);
+    return { catalog: null, features: null };
   }
 }
 
 /**
- * Every build reads each verified listing once (about 6,000 reads). If Firestore
- * refuses (daily quota used up, outage), rebuild from the copy the live site
- * published last time, so the site keeps its listings instead of failing or
+ * If the API can't be read, rebuild from the copy the live site published last
+ * time, so the site keeps its listings instead of failing or
  * falling back to sample data.
  */
 async function fetchPublishedSnapshot() {
@@ -313,7 +242,7 @@ function toPublicBusiness(raw) {
     logo: str(raw.logo),
     licenseNumber: str(raw.licenseNumber),
     createdAt: toMillis(raw.createdAt),
-    updatedAt: toMillis(raw.updatedAt) || toMillis(raw._updateTime),
+    updatedAt: toMillis(raw.updatedAt),
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,
   };
 }
@@ -445,7 +374,7 @@ async function main() {
   let catalog = null;
   let features = null;
   let events = [];
-  let source = 'firestore';
+  let source = 'api';
   let published = null;
 
   if (USE_SAMPLE) {
@@ -456,16 +385,15 @@ async function main() {
     raw = JSON.parse(readFileSync(process.env.APNEYY_RAW_FILE, 'utf8'));
     source = 'file';
   } else if (process.env.APNEYY_FROM_LIVE === '1') {
-    // Local testing only: reuse what the live site published, without Firestore reads.
+    // Local testing only: reuse what the live site published, without the API.
     published = await fetchPublishedSnapshot();
     ({ catalog, features } = published);
     source = 'published';
   } else {
     try {
-      [raw, catalog, features, events] = await Promise.all([fetchVerifiedBusinesses(), fetchCatalog(), fetchFeatures(), fetchEvents()]);
+      [raw, { catalog, features }, events] = await Promise.all([fetchVerifiedBusinesses(), fetchSettings(), fetchEvents()]);
     } catch (e) {
-      const hint = e.status === 403 ? ' Deploy firestore.rules from apneyy-admin so verified listings are publicly readable.' : '';
-      console.warn(`[data] Could not read businesses: ${e.message.replace(/\.+$/, "")}.${hint}`);
+      console.warn(`[data] Could not read businesses: ${e.message.replace(/\.+$/, "")}.`);
       try {
         published = await fetchPublishedSnapshot();
         ({ catalog, features } = published);
@@ -473,13 +401,13 @@ async function main() {
         console.warn(`[data] Using the ${published.businesses.length} listings the live site published last time (${SITE_URL}).`);
       } catch (e2) {
         // Failing keeps the current deployment live. Never ship sample data by accident:
-        // that is what replaced all real listings when the Firestore quota ran out.
+        // that is what replaced all real listings when the database quota ran out.
         console.error(`[data] Live site snapshot not available either (${e2.message}). Stopping the build so the current site stays up.`);
         process.exit(1);
       }
     }
     if (!raw.length && !published) {
-      console.error('[data] Firestore returned no verified businesses. Stopping the build so the current site stays up. Use APNEYY_SAMPLE_DATA=1 for a preview with sample data.');
+      console.error('[data] The API returned no verified businesses. Stopping the build so the current site stays up. Use APNEYY_SAMPLE_DATA=1 for a preview with sample data.');
       process.exit(1);
     }
   }
@@ -487,9 +415,9 @@ async function main() {
   const businesses = published
     ? published.businesses.filter(b => b?.name && b.address?.city && b.address?.state)
     : raw.map(toPublicBusiness).filter(b => b.name && b.address.city && b.address.state);
-  if (source === 'firestore') await geocodeMissing(businesses);
+  if (source === 'api') await geocodeMissing(businesses);
   const photoKeys = await optimizePhotos(businesses, ROOT);
-  if (process.env.APNEYY_PRUNE_PHOTOS === '1' && source === 'firestore') console.log(`[photos] pruned ${prunePhotos(photoKeys, ROOT)} unused files`);
+  if (process.env.APNEYY_PRUNE_PHOTOS === '1' && source === 'api') console.log(`[photos] pruned ${prunePhotos(photoKeys, ROOT)} unused files`);
 
   // Two listings can't share a URL.
   const seen = new Set();
@@ -526,7 +454,7 @@ async function main() {
   }
 
   write('catalog.json', { items: catalog });
-  // Only read by the next build, as its fallback when Firestore can't be read.
+  // Only read by the next build, as its fallback when the API can't be read.
   if (!sample) write('snapshot.json', { generatedAt, sample, businesses, catalog, features });
   write('features.json', { web: features });
   write('events.json', { generatedAt, events });

@@ -1,5 +1,5 @@
 /**
- * Sample listings for preview deployments, in the same shape as Firestore
+ * Sample listings for preview deployments, in the same shape as the API's
  * business documents. Never used when real verified listings exist (see build-data.mjs).
  */
 

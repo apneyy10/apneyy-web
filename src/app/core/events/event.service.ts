@@ -1,11 +1,10 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, NgZone, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom, catchError, of } from 'rxjs';
-import { firebase } from '../firebase/firebase';
-import { AuthService } from '../auth/auth.service';
-import { environment } from '../../../environments/environment';
-import { CommunityEvent, EventCategory, EventJson, EventVenue, EventOrganizer, fromFirestore, fromJson } from './event.model';
+import { ApiService } from '../api/api.service';
+import { poll } from '../api/poll';
+import { CommunityEvent, EventCategory, EventJson, EventVenue, EventOrganizer, fromApi, fromJson } from './event.model';
 
 export interface EventSubmission {
   title: string;
@@ -21,17 +20,18 @@ export interface EventSubmission {
   ticketUrl: string;
 }
 
+const REFRESH_MS = 60_000;
+
 /**
  * Community events. The page first shows the snapshot published with the site
- * (/data/events.json, so it prerenders and costs no reads), then listens live
- * to approved events, so one approved in the support portal appears at once
- * without a rebuild. Past events drop off.
+ * (/data/events.json, so it prerenders), then keeps itself current from the API,
+ * so one approved in the support portal appears without a rebuild. Past events
+ * drop off.
  */
 @Injectable({ providedIn: 'root' })
 export class EventService {
   private readonly http = inject(HttpClient);
-  private readonly zone = inject(NgZone);
-  private readonly auth = inject(AuthService);
+  private readonly api = inject(ApiService);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly all = signal<CommunityEvent[]>([]);
@@ -47,55 +47,37 @@ export class EventService {
   });
 
   private snapshotLoaded = false;
-  private unsubscribe: (() => void) | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private stopPolling: (() => void) | null = null;
 
   /** Snapshot first, then live updates (browser only). Safe to call repeatedly. */
   async start(): Promise<void> {
     if (!this.snapshotLoaded) {
       this.snapshotLoaded = true;
       const data = await firstValueFrom(this.http.get<{ events: EventJson[] }>('/data/events.json').pipe(catchError(() => of(null))));
-      if (!this.unsubscribe) this.all.set((data?.events ?? []).map(fromJson));
+      if (!this.stopPolling) this.all.set((data?.events ?? []).map(fromJson));
       this.loaded.set(true);
     }
-    if (!this.browser || this.unsubscribe) return;
-    this.timer = setInterval(() => this.zone.run(() => this.clock.set(Date.now())), 60_000);
-    try {
-      const { db, fs } = await firebase();
-      const q = fs.query(fs.collection(db, 'events'), fs.where('status', '==', 'verified'), fs.limit(500));
-      this.unsubscribe = fs.onSnapshot(
-        q,
-        snap => this.zone.run(() => {
-          this.all.set(snap.docs.map(d => fromFirestore(d.id, d.data())));
-          this.loaded.set(true);
-        }),
-        () => {
-          // Rules not deployed yet, or offline: keep the snapshot.
-          this.unsubscribe = null;
-        }
-      );
-    } catch {
-      /* keep the snapshot */
-    }
+    if (!this.browser) return;
+    this.stopPolling ??= poll(async () => {
+      this.clock.set(Date.now());
+      const { items } = await this.api.get<{ items: Record<string, unknown>[] }>('/public/events');
+      this.all.set(items.map(fromApi));
+    }, REFRESH_MS);
   }
 
   stop(): void {
-    this.unsubscribe?.();
-    this.unsubscribe = null;
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    this.stopPolling?.();
+    this.stopPolling = null;
   }
 
-  /** One event: from what's loaded, else a live read (it may have just been approved). */
+  /** One event: from what's loaded, else from the API (it may have just been approved). */
   async get(id: string): Promise<CommunityEvent | null> {
     await this.start();
     const known = this.all().find(e => e.id === id);
     if (known) return known;
     if (!this.browser) return null;
     try {
-      const { db, fs } = await firebase();
-      const snap = await fs.getDoc(fs.doc(db, 'events', id));
-      return snap.exists() ? fromFirestore(snap.id, snap.data()) : null;
+      return fromApi(await this.api.get(`/public/events/${encodeURIComponent(id)}`));
     } catch {
       return null;
     }
@@ -103,78 +85,28 @@ export class EventService {
 
   /** The signed-in shopper's own submissions, any status. */
   async mine(): Promise<CommunityEvent[]> {
-    const uid = this.auth.user()?.uid;
-    if (!uid) return [];
-    const { db, fs } = await firebase();
-    const snap = await fs.getDocs(fs.query(fs.collection(db, 'events'), fs.where('submittedBy', '==', uid), fs.limit(50)));
-    return snap.docs.map(d => fromFirestore(d.id, d.data())).sort((a, b) => b.startAt.getTime() - a.startAt.getTime());
+    const { items } = await this.api.get<{ items: Record<string, unknown>[] }>('/me/events');
+    return items.map(fromApi);
   }
 
   /** Sends an event for review. It stays private until staff approve it. */
-  async submit(s: EventSubmission): Promise<string> {
-    const user = this.auth.user();
-    if (!user) throw new Error('signed-out');
-    const { db, fs } = await firebase();
-    const ref = await fs.addDoc(fs.collection(db, 'events'), {
-      title: s.title.trim(),
-      description: s.description.trim(),
-      category: s.category,
-      startAt: fs.Timestamp.fromDate(s.startAt),
-      endAt: fs.Timestamp.fromDate(s.endAt),
-      timezone: s.timezone,
-      venue: {
-        name: s.venue.name.trim(),
-        line1: s.venue.line1.trim(),
-        city: s.venue.city.trim(),
-        state: s.venue.state.trim().toUpperCase(),
-        postalCode: s.venue.postalCode.trim(),
-        lat: s.venue.lat,
-        lng: s.venue.lng,
-      },
-      photo: s.photo,
-      organizer: {
-        name: s.organizer.name.trim(),
-        phone: s.organizer.phone.trim(),
-        email: s.organizer.email.trim(),
-        website: s.organizer.website.trim(),
-      },
-      price: s.price.trim(),
-      ticketUrl: s.ticketUrl.trim(),
-      status: 'pending',
-      source: 'member',
-      submittedBy: user.uid,
-      submitterName: (this.auth.member()?.displayName || user.displayName || '').slice(0, 80),
-      createdAt: fs.serverTimestamp(),
-      updatedAt: fs.serverTimestamp(),
-    });
-    return ref.id;
+  async submit(event: EventSubmission): Promise<string> {
+    return (await this.api.post<{ id: string }>('/me/events', event)).id;
   }
 
   /** Withdraw one of your own events while it's still waiting for review. */
   async withdraw(id: string): Promise<void> {
-    const { db, fs } = await firebase();
-    await fs.deleteDoc(fs.doc(db, 'events', id));
+    await this.api.delete(`/me/events/${encodeURIComponent(id)}`);
   }
 
   /**
-   * Uploads an event photo through the same S3 signer the portals use. The photo
+   * Uploads an event photo straight to S3 with a one-time permission from the API. It
    * is fitted into 16:9 in the browser: wide photos are cropped to fill, tall
    * flyers are shown whole on a blurred backdrop so no text is cut off.
    */
   async uploadPhoto(file: File): Promise<string> {
-    if (!environment.uploads.signerUrl) throw new Error('Photo uploads aren’t available right now.');
-    const { auth } = await firebase();
-    const user = auth.currentUser;
-    if (!user) throw new Error('Please sign in again.');
     const blob = await fitTo16x9(file);
-    const token = await user.getIdToken();
-    const res = await fetch(environment.uploads.signerUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ kind: 'cover', contentType: blob.type, size: blob.size }),
-    });
-    if (!res.ok) throw new Error(res.status === 401 ? 'Your sign-in expired. Refresh and try again.' : 'Couldn’t start the upload.');
-    const signed = (await res.json()) as { url: string; fields: Record<string, string>; publicUrl: string };
+    const signed = await this.api.post<{ url: string; fields: Record<string, string>; publicUrl: string }>('/me/uploads', { kind: 'cover', contentType: blob.type, size: blob.size });
     const form = new FormData();
     Object.entries(signed.fields).forEach(([k, v]) => form.append(k, v));
     form.append('file', blob);

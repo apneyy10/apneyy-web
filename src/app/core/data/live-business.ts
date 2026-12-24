@@ -1,28 +1,29 @@
-import { firebase } from '../firebase/firebase';
+import { ApiError, ApiService } from '../api/api.service';
 import { OpeningHours, PublicBusiness } from '../models/directory.model';
 import { slugify } from '../util/text.util';
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const millis = (v: unknown) => (v && typeof (v as { toMillis?: () => number }).toMillis === 'function' ? (v as { toMillis: () => number }).toMillis() : 0);
+const millis = (v: unknown) => (typeof v === 'string' ? Date.parse(v) || 0 : 0);
 
 /**
  * A listing approved after the last site build isn't in the static snapshot yet.
- * Fetch it live (1 read) so its link works right away.
+ * Fetch it from the API so its link works right away.
  */
-export async function fetchLiveBusiness(slug: string): Promise<PublicBusiness | null> {
-  const { db, fs } = await firebase();
-  const q = fs.query(fs.collection(db, 'businesses'), fs.where('status', '==', 'verified'), fs.where('slug', '==', slug), fs.limit(1));
-  const snap = await fs.getDocs(q);
-  const doc = snap.docs[0];
-  if (!doc) return null;
-  const d = doc.data() as Record<string, any>;
+export async function fetchLiveBusiness(api: ApiService, slug: string): Promise<PublicBusiness | null> {
+  let d: Record<string, any>;
+  try {
+    d = await api.get(`/public/businesses/by-slug/${encodeURIComponent(slug)}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
   const a = d['address'] ?? {};
   const city = str(a.city);
   const state = str(a.state).toUpperCase();
   return {
-    id: doc.id,
+    id: str(d['id']),
     slug,
     name: str(d['name']),
     nameNative: str(d['nameNative']),

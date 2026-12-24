@@ -1,4 +1,4 @@
-/** members/{uid}: a shopper's own profile. Staff profiles live in users/{uid}. */
+/** A shopper's own profile. */
 export interface Member {
   displayName: string;
   email: string;
@@ -7,7 +7,6 @@ export interface Member {
   homeCity: string;
 }
 
-/** reviews/{businessId}_{uid} */
 export interface Review {
   id: string;
   businessId: string;

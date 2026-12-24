@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, authErrorMessage } from '../../core/auth/auth.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { AuthShellComponent } from './auth-shell.component';
 
@@ -24,6 +24,7 @@ import { AuthShellComponent } from './auth-shell.component';
             <span class="apneyy-label">Email</span>
             <input type="email" class="apneyy-input" [(ngModel)]="email" name="email" autocomplete="email" required />
           </label>
+          @if (error()) { <p class="animate-fade-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ error() }}</p> }
           <button type="submit" class="apneyy-btn-primary w-full !py-3" [disabled]="busy() || !email">{{ busy() ? 'Sending…' : 'Send reset link' }}</button>
         </form>
         <p class="mt-6 text-center text-sm"><a routerLink="/login" class="font-semibold text-brand hover:underline">Back to sign in</a></p>
@@ -36,6 +37,7 @@ export class ForgotPasswordComponent {
   email = inject(ActivatedRoute).snapshot.queryParamMap.get('email') ?? '';
   readonly busy = signal(false);
   readonly sent = signal(false);
+  readonly error = signal('');
 
   constructor() {
     inject(SeoService).set({ title: 'Reset password', description: 'Reset your Apneyy password.', path: '/forgot-password', noindex: true });
@@ -44,12 +46,15 @@ export class ForgotPasswordComponent {
   async submit(e: Event): Promise<void> {
     e.preventDefault();
     this.busy.set(true);
+    this.error.set('');
     try {
+      // The answer is the same whether or not the account exists.
       await this.auth.resetPassword(this.email);
-    } catch {
-      /* Don't reveal whether the account exists. */
+      this.sent.set(true);
+    } catch (err) {
+      this.error.set(authErrorMessage(err));
+    } finally {
+      this.busy.set(false);
     }
-    this.busy.set(false);
-    this.sent.set(true);
   }
 }

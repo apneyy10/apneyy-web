@@ -71,7 +71,7 @@ module.exports = {
         'pulse-dot': { '0%,100%': { boxShadow: '0 0 0 0 rgba(22,163,74,.55)' }, '70%': { boxShadow: '0 0 0 6px rgba(22,163,74,0)' } },
       },
       animation: {
-        'fade-up': 'fade-up .6s cubic-bezier(.2,.7,.2,1) both',
+        'fade-up': 'fade-up .6s cubic-bezier(.2,.7,.2,1) backwards',
         'fade-in': 'fade-in .3s ease-out both',
         'scale-in': 'scale-in .25s cubic-bezier(.2,.7,.2,1) both',
         'slide-up': 'slide-up .32s cubic-bezier(.2,.7,.2,1) both',

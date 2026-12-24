@@ -1,31 +1,26 @@
 # Apneyy Web
 
 The public Apneyy website: discover local businesses across the US.
-Angular 18, prerendered to static HTML, on the shared Firebase project `apneyy-5cb5d`
-(same data as the business portal `apneyy-crm` and the admin portal `apneyy-admin`).
+Angular 18, prerendered to static HTML. Its data comes from the Apneyy API (`apneyy-api`), which the
+business portal `apneyy-crm` and the admin portal `apneyy-admin` use too.
 
 ## How it works
 
-- **No Firestore reads for browsing.** Before each build, `scripts/build-data.mjs` runs one REST
-  query for `businesses` where `status == 'verified'` (plus `categories/catalog`) and writes small
-  JSON files to `public/data/`. Home, search, filters, category, city and business pages all read
-  those files from the CDN.
+- **Browsing is served by the CDN.** Before each build, `scripts/build-data.mjs` reads every live
+  listing, the approved events and the settings from the API and writes small JSON files to
+  `public/data/`. Home, search, filters, category, city and business pages all read those files.
 - **Every listing is a real page.** Each business, category and city is prerendered to HTML with
   title, description, canonical, Open Graph and JSON-LD (`LocalBusiness`, `BreadcrumbList`,
   `ItemList`, `FAQPage`, `WebSite` search box). `sitemap.xml` and `robots.txt` are generated too.
-- **Firebase loads only when needed** (sign-in, saving, reviews, reports), so it isn't in the
-  initial bundle. Reads that do happen: 1 profile read per session, review summary (aggregate
-  query) and 5 reviews when the reviews section scrolls into view, and 1 read for a listing
-  approved after the last build.
-- Firestore rules and indexes are owned by `apneyy-admin`; collections used here are
-  `businesses` (read, verified only), `members/{uid}`, `reviews/{businessId_uid}` and
-  `listingReports`.
+- **The API is used for the rest**: sign-in, saved places, reviews, reports, events, and a listing
+  approved after the last build. `core/api/api.service.ts` makes every request and keeps the
+  shopper signed in; the same file is used on all three sites.
 
 ## Commands
 
 ```bash
 npm install
-npm start               # fetches data, then ng serve on :4200
+npm start               # needs the API on :8080; fetches data, then ng serve on :4200 (-- --port 4400)
 npm run build           # fetches data, then builds + prerenders to dist/apneyy-web/browser
 npm run data:sample     # use bundled sample listings
 npm run images          # fetch stock photos listed in scripts/images/images.json
@@ -36,10 +31,11 @@ npm run images          # fetch stock photos listed in scripts/images/images.jso
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SITE_URL` | `https://apneyy.com` | Origin used for canonical URLs and the sitemap |
+| `APNEYY_API_URL` | `apiUrl` in `environment.ts` | API the build reads listings from |
 | `APNEYY_SAMPLE_DATA` | unset | `1` = use the sample listings (preview environments) |
 | `APNEYY_PRUNE_PHOTOS` | unset | `1` = delete `public/img/l` copies no listing uses any more (local runs) |
 
-If Firestore can't be read (for example the free daily read quota is used up), the build
+If the API can't be read, the build
 reuses the listings the live site published last time (`/data/snapshot.json`). If that isn't
 available either, the build stops so the current deployment stays live. It never switches to
 sample data on its own.
@@ -50,10 +46,13 @@ the build; commit them after a local `npm run data` to keep builds fast.
 
 ## AWS Amplify
 
+Set `apiUrl` in `src/environments/environment.ts` to the deployed API; this site's address must be in
+the API's `ALLOWED_ORIGINS`.
+
 Static hosting (not SSR). `amplify.yml` is included; output is `dist/apneyy-web/browser`.
 
 Add this rewrite in **Amplify > Hosting > Rewrites and redirects** so listings approved after the
-last build still open (the app fetches them live):
+last build still open (the app asks the API):
 
 | Source | Target | Type |
 | --- | --- | --- |

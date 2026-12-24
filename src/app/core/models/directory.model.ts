@@ -1,6 +1,6 @@
 /**
  * Shapes of the static JSON written by scripts/build-data.mjs.
- * Firestore document shape lives in apneyy-admin (business.model.ts); these are
+ * The full record's shape lives in apneyy-api (domain/types.ts); these are
  * the public, trimmed versions of it.
  */
 

@@ -3,16 +3,17 @@ import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { Features, FEATURE_DEFAULTS, mergeFeatures } from '../config/features';
-import { firebase } from '../firebase/firebase';
+import { ApiService } from '../api/api.service';
 
 /**
  * Which optional sections are shown. Starts from the build snapshot so prerendered
- * pages match, then the browser checks the live switches once (1 read) so an admin's
+ * pages match, then the browser checks the live switches once so an admin's
  * change shows without waiting for a rebuild.
  */
 @Injectable({ providedIn: 'root' })
 export class FeaturesService {
   private readonly http = inject(HttpClient);
+  private readonly api = inject(ApiService);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly flags = signal<Features>({ ...FEATURE_DEFAULTS });
 
@@ -28,9 +29,8 @@ export class FeaturesService {
 
   private async refresh(): Promise<void> {
     try {
-      const { db, fs } = await firebase();
-      const snap = await fs.getDoc(fs.doc(db, 'categories', 'siteFeatures'));
-      if (snap.exists()) this.flags.set(mergeFeatures(snap.data()?.['web']));
+      const { siteFeatures } = await this.api.get<{ siteFeatures: { web?: unknown } | null }>('/public/settings');
+      if (siteFeatures) this.flags.set(mergeFeatures(siteFeatures.web));
     } catch {
       // Offline or blocked: keep the build snapshot.
     }
