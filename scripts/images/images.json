@@ -4,6 +4,42 @@
     "alt": "Tandoori chicken, naan and chutneys on a restaurant table",
     "unsplash": "1617692855027-33b14f061079"
   },
+  "cat/restaurant-2": {
+    "alt": "Paneer tikka on a sizzling plate",
+    "unsplash": "1567188040759-fb8a883dc6d8"
+  },
+  "cat/restaurant-3": {
+    "alt": "Biryani with lime and mint",
+    "unsplash": "1589302168068-964664d93dc0"
+  },
+  "cat/restaurant-4": {
+    "alt": "Curry served with flatbread",
+    "unsplash": "1565557623262-b51c2513a641"
+  },
+  "cat/restaurant-5": {
+    "alt": "A steel thali with curries and paratha",
+    "unsplash": "1546833999-b9f581a1996d"
+  },
+  "cat/restaurant-6": {
+    "alt": "A restaurant dining room with set tables",
+    "unsplash": "1517248135467-4c7edcad34c4"
+  },
+  "cat/restaurant-7": {
+    "alt": "Creamy curry in a copper pan",
+    "unsplash": "1631452180519-c014fe946bc7"
+  },
+  "cat/restaurant-8": {
+    "alt": "Spiced curry in a pan with naan",
+    "unsplash": "1505253758473-96b7015fcd40"
+  },
+  "cat/restaurant-9": {
+    "alt": "Grilled kebabs with peppers and onion",
+    "unsplash": "1628294895950-9805252327bc"
+  },
+  "cat/restaurant-10": {
+    "alt": "Warm lights over tables in a restaurant",
+    "unsplash": "1590846406792-0adc7f938f1d"
+  },
   "cat/quick_service": {
     "alt": "Crispy samosas with green chutney",
     "unsplash": "1601050690597-df0568f70950"
@@ -31,6 +67,18 @@
   "cat/grocery_store": {
     "alt": "Bowls of whole and ground spices",
     "unsplash": "1532336414038-cf19250c5757"
+  },
+  "cat/grocery_store-2": {
+    "alt": "Fresh vegetables on grocery shelves",
+    "unsplash": "1542838132-92c53300491e"
+  },
+  "cat/grocery_store-3": {
+    "alt": "An aisle in a grocery store",
+    "unsplash": "1534723452862-4c874018d66d"
+  },
+  "cat/grocery_store-4": {
+    "alt": "Fruit and vegetables on a market stand",
+    "unsplash": "1488459716781-31db52582fe9"
   },
   "cat/paan_shop": {
     "alt": "Fresh paan leaves"
@@ -114,6 +162,14 @@
   "cat/auto_truck": {
     "alt": "A mechanic working under the hood",
     "unsplash": "1625047509248-ec889cbff17f"
+  },
+  "cat/auto_truck-2": {
+    "alt": "A clean car engine",
+    "unsplash": "1486262715619-67b85e0b08d3"
+  },
+  "cat/auto_truck-3": {
+    "alt": "Tools and a car in a repair shop",
+    "unsplash": "1530046339160-ce3e530c7d2f"
   },
   "cat/fitness_yoga": {
     "alt": "A yoga class in a bright studio",

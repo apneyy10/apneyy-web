@@ -10,6 +10,78 @@ export const IMAGES: Record<string, ImageEntry> = {
     ],
     "alt": "Tandoori chicken, naan and chutneys on a restaurant table"
   },
+  "cat/restaurant-2": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Paneer tikka on a sizzling plate"
+  },
+  "cat/restaurant-3": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Biryani with lime and mint"
+  },
+  "cat/restaurant-4": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Curry served with flatbread"
+  },
+  "cat/restaurant-5": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "A steel thali with curries and paratha"
+  },
+  "cat/restaurant-6": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "A restaurant dining room with set tables"
+  },
+  "cat/restaurant-7": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Creamy curry in a copper pan"
+  },
+  "cat/restaurant-8": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Spiced curry in a pan with naan"
+  },
+  "cat/restaurant-9": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Grilled kebabs with peppers and onion"
+  },
+  "cat/restaurant-10": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Warm lights over tables in a restaurant"
+  },
   "cat/quick_service": {
     "widths": [
       480,
@@ -65,6 +137,30 @@ export const IMAGES: Record<string, ImageEntry> = {
       1440
     ],
     "alt": "Bowls of whole and ground spices"
+  },
+  "cat/grocery_store-2": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Fresh vegetables on grocery shelves"
+  },
+  "cat/grocery_store-3": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "An aisle in a grocery store"
+  },
+  "cat/grocery_store-4": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Fruit and vegetables on a market stand"
   },
   "cat/clothing_store": {
     "widths": [
@@ -217,6 +313,22 @@ export const IMAGES: Record<string, ImageEntry> = {
       1440
     ],
     "alt": "A mechanic working under the hood"
+  },
+  "cat/auto_truck-2": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "A clean car engine"
+  },
+  "cat/auto_truck-3": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Tools and a car in a repair shop"
   },
   "cat/fitness_yoga": {
     "widths": [

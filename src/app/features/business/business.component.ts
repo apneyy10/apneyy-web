@@ -95,7 +95,7 @@ const LANGUAGE_CODES: Record<string, string> = {
             </div>
           } @else {
             <div class="overflow-hidden rounded-3xl" style="view-transition-name: business-hero">
-              <app-cover class="aspect-[16/9] max-h-[26rem] w-full md:aspect-[21/8]" [src]="b.photos[0] || ''" [alt]="b.name" [category]="b.category" [eager]="true" iconSize="6rem" sizes="(min-width: 1280px) 1216px, 100vw" />
+              <app-cover class="aspect-[16/9] max-h-[26rem] w-full md:aspect-[21/8]" [src]="b.photos[0] || ''" [alt]="b.name" [category]="b.category" [seed]="b.id" [eager]="true" iconSize="6rem" sizes="(min-width: 1280px) 1216px, 100vw" />
             </div>
           }
         </div>
