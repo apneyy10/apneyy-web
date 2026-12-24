@@ -1,7 +1,5 @@
 /**
- * Listing photos come from the sheet / owners as full-size PNGs on S3 in Europe
- * (often 1.5 to 2 MB each). Showing those on cards made every list page download
- * tens of megabytes. This step downloads each distinct photo once, writes small WebP
+ * Listing photos are uploaded at full size, too heavy for lists of cards. This step downloads each distinct photo once, writes small WebP
  * copies to public/img/l/<key>-<width>.webp and points the data at them.
  *
  * The WebP files are committed, so a build only downloads photos it hasn't seen
@@ -13,6 +11,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
+/**
+ * Generic pictures the first import gave every listing. They aren't of the business, so the site shows a
+ * labelled sample photo instead. Same rule as ownPhotos() in src/app/core/util/entry.util.ts.
+ */
+const GENERIC_PHOTO = /^https:\/\/(apneyyimages\.s3\.|drive\.google\.com\/)/;
+export const ownPhotos = photos => photos.filter(p => !GENERIC_PHOTO.test(p));
+
 export const PHOTO_WIDTHS = [480, 960];
 const CONCURRENCY = 8;
 
@@ -21,12 +26,6 @@ export function photoKey(url) {
 }
 
 const localSrc = key => `/img/l/${key}-960.webp`;
-
-/** Google Drive share links open a web page; this is the file itself. */
-function downloadUrl(url) {
-  const m = /^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/.exec(url);
-  return m ? `https://drive.google.com/uc?export=download&id=${m[1]}` : url;
-}
 
 /**
  * Rewrites every business's photos (and logo) to local WebP copies.
@@ -60,7 +59,7 @@ export async function optimizePhotos(businesses, root) {
   let made = 0;
   const one = async ([u, key]) => {
     try {
-      const res = await fetch(downloadUrl(u), { signal: AbortSignal.timeout(30000), redirect: 'follow' });
+      const res = await fetch(u, { signal: AbortSignal.timeout(30000), redirect: 'follow' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const type = res.headers.get('content-type') || '';
       if (type && !type.startsWith('image/') && !type.startsWith('binary/') && !type.includes('octet-stream')) {

@@ -25,7 +25,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleBusinesses } from './sample-data.mjs';
-import { optimizePhotos, prunePhotos } from './listing-photos.mjs';
+import { optimizePhotos, ownPhotos, prunePhotos } from './listing-photos.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'data');
@@ -238,7 +238,7 @@ function toPublicBusiness(raw) {
       .filter(i => str(i?.name))
       .map(i => ({ name: str(i.name), price: str(i.price), description: str(i.description), isVeg: !!i.isVeg })),
     // The API already limits photos and items to what the listing may show.
-    photos: arr(raw.photos),
+    photos: ownPhotos(arr(raw.photos)),
     logo: str(raw.logo),
     licenseNumber: str(raw.licenseNumber),
     // From the listing's internal group: its place in lists, and whether search engines may have the page.

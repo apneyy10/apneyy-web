@@ -76,6 +76,20 @@ export class CategoryService {
     return group in IMAGES ? group : null;
   }
 
+  /**
+   * A sample photo for a listing without its own. Big categories have several (`cat/restaurant`,
+   * `cat/restaurant-2`, ...); the listing's id picks one, so lists look varied and each listing keeps its photo.
+   */
+  sampleImage(id: string, seed: string): string | null {
+    let count = 1;
+    while (`cat/${id}-${count + 1}` in IMAGES) count++;
+    if (count === 1) return this.image(id);
+    let hash = 0;
+    for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    const n = (hash % count) + 1;
+    return n === 1 ? `cat/${id}` : `cat/${id}-${n}`;
+  }
+
   group(id: string): CategoryGroupId {
     return this.get(id)?.group ?? 'services';
   }
