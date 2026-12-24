@@ -1,11 +1,11 @@
 import { mergeApplicationConfig, ApplicationConfig } from '@angular/core';
 import { provideServerRendering } from '@angular/platform-server';
-import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { HttpBackend, provideHttpClient, withFetch } from '@angular/common/http';
 import { appConfig } from './app.config';
-import { serverDataInterceptor } from './core/data/server-data.interceptor';
+import { ServerDataBackend } from './core/data/server-data.backend';
 
 const serverConfig: ApplicationConfig = {
-  providers: [provideServerRendering(), provideHttpClient(withFetch(), withInterceptors([serverDataInterceptor]))],
+  providers: [provideServerRendering(), provideHttpClient(withFetch()), { provide: HttpBackend, useClass: ServerDataBackend }],
 };
 
 export const config = mergeApplicationConfig(appConfig, serverConfig);

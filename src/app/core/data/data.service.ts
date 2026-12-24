@@ -13,9 +13,9 @@ import {
 
 /**
  * Reads the static files published with the site (see scripts/build-data.mjs).
- * These files come from the CDN, so browsing costs no API requests; searching does (SearchService). Requests
- * made while prerendering are embedded in the page (HTTP transfer cache), so a
- * visitor's first view doesn't fetch them again.
+ * These files come from the CDN, so browsing costs no API requests; searching does (SearchService). A listing the
+ * build made no file for gets one from server.ts, in the same shape. A listing's data is embedded in its page
+ * (HTTP transfer cache), so a visitor's first view doesn't fetch it again.
  */
 @Injectable({ providedIn: 'root' })
 export class DataService {
