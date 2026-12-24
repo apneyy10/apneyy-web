@@ -100,6 +100,8 @@ export interface PublicBusiness {
   photos: string[];
   logo: string;
   licenseNumber: string;
+  /** Nobody manages it yet, so its owner can ask to. */
+  claimable: boolean;
   createdAt: number;
   updatedAt: number;
   cityKey: string;

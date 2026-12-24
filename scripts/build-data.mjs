@@ -241,6 +241,7 @@ function toPublicBusiness(raw) {
     photos: ownPhotos(arr(raw.photos)).slice(0, 10),
     logo: str(raw.logo),
     licenseNumber: str(raw.licenseNumber),
+    claimable: raw.claimable !== false,
     createdAt: toMillis(raw.createdAt),
     updatedAt: toMillis(raw.updatedAt),
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,
