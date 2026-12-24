@@ -52,10 +52,10 @@ import { FeaturesService } from '../core/ui/features.service';
           }
           <p class="mt-0.5 hidden text-sm leading-snug text-ink-3 aslist:block">{{ place() }}</p>
           <p class="mt-0.5 text-sm text-ink-2 aslist:hidden"><app-icon class="mr-0.5 text-ink-3" [name]="categoryIcon()" /> {{ categoryLabel() }} <span class="text-ink-4">·</span> {{ e().city }}, {{ e().state }}</p>
-          <app-rating class="mt-1.5 aslist:hidden" [rating]="e().rating" />
+          <app-rating class="mt-1.5 aslist:hidden" [rating]="e().rating" [slug]="e().slug" />
         </div>
         <div class="hidden flex-col items-start gap-1.5 aslist:flex">
-          <app-rating [rating]="e().rating" />
+          <app-rating [rating]="e().rating" [slug]="e().slug" />
           <p class="text-[13px] text-ink-2">
             <app-icon class="mr-0.5 text-ink-3" [name]="categoryIcon()" /> {{ categoryLabel() }}
             @if (miles() != null) { <span class="text-ink-4">·</span> {{ milesLabel() }} }
