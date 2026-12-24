@@ -9,6 +9,8 @@ import { CityData } from '../../core/models/directory.model';
 import { stateName } from '../../core/constants/geography.constant';
 import { categoryPlural, cityCategoryIndexable } from '../../core/seo/category-names';
 import { RevealDirective } from '../../core/ui/reveal.directive';
+import { ListingViewService } from '../../core/ui/listing-view.service';
+import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
 import { LoadMoreDirective } from '../../core/ui/load-more.directive';
@@ -18,7 +20,7 @@ const PAGE = 24;
 @Component({
   selector: 'app-city',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent, LoadMoreDirective],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, LoadMoreDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden bg-ink text-white">
@@ -53,9 +55,12 @@ const PAGE = 24;
           }
         </div>
       }
-      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      @if (list().length) {
+        <div class="mb-4 flex justify-end"><app-view-toggle /></div>
+      }
+      <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
         @for (e of list().slice(0, limit()); track e.id; let i = $index) {
-          <app-business-card [entry]="e" [appReveal]="i % 3" />
+          <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
         } @empty {
           <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
         }
@@ -72,6 +77,7 @@ const PAGE = 24;
   `,
 })
 export class CityComponent {
+  readonly views = inject(ListingViewService);
   private readonly route = inject(ActivatedRoute);
   private readonly dataSvc = inject(DataService);
   private readonly catSvc = inject(CategoryService);

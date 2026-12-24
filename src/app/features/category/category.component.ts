@@ -9,6 +9,8 @@ import { CategoryData, DirectoryEntry } from '../../core/models/directory.model'
 import { LoadMoreDirective } from '../../core/ui/load-more.directive';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { RevealDirective } from '../../core/ui/reveal.directive';
+import { ListingViewService } from '../../core/ui/listing-view.service';
+import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { isOpenNow } from '../../core/util/hours.util';
 import { IconComponent } from '../../shared/icon.component';
@@ -23,7 +25,7 @@ const PAGE = 24;
 @Component({
   selector: 'app-category',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, IconComponent, PhotoComponent, LoadMoreDirective, CardSkeletonComponent, NotFoundComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PhotoComponent, LoadMoreDirective, CardSkeletonComponent, NotFoundComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (unknown()) {
@@ -59,12 +61,15 @@ const PAGE = 24;
           <span class="h-2 w-2 rounded-full" [class]="openNow() ? 'bg-green-600' : 'bg-ink-4'"></span> Open now
         </button>
         }
-        <a routerLink="/search" [queryParams]="{ cat: id() }" class="apneyy-btn-ghost ml-auto text-brand">More filters →</a>
+        <div class="ml-auto flex items-center gap-1">
+          <a routerLink="/search" [queryParams]="{ cat: id() }" class="apneyy-btn-ghost text-brand">More filters →</a>
+          <app-view-toggle />
+        </div>
       </div>
       @if (list().length) {
-        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
           @for (e of list().slice(0, limit()); track e.id; let i = $index) {
-            <app-business-card [entry]="e" [appReveal]="i % 3" />
+            <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
           }
         </div>
         @if (hasMore()) {
@@ -73,7 +78,7 @@ const PAGE = 24;
           </div>
         }
       } @else if (hasMore()) {
-        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" (appLoadMore)="more()">
+        <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()" (appLoadMore)="more()">
           @for (i of [1, 2, 3]; track i) { <app-card-skeleton /> }
         </div>
       } @else {
@@ -89,6 +94,7 @@ const PAGE = 24;
   `,
 })
 export class CategoryComponent {
+  readonly views = inject(ListingViewService);
   private readonly route = inject(ActivatedRoute);
   private readonly dataSvc = inject(DataService);
   private readonly cats = inject(CategoryService);

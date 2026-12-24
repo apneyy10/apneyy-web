@@ -15,6 +15,8 @@ import { EMPTY_FILTERS, SearchFilters, SortKey, fromParams, toParams } from '../
 import { distanceMiles } from '../../core/util/text.util';
 import { DIETARY, PRICE_RANGES, SERVICES } from '../../core/constants/listing-options.constant';
 import { LANGUAGES } from '../../core/constants/languages.constant';
+import { ListingViewService } from '../../core/ui/listing-view.service';
+import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { ToastService } from '../../core/ui/toast.service';
@@ -31,7 +33,7 @@ const MAX_PAGES = 200;
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, ViewToggleComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="border-b border-line bg-white/60">
@@ -93,6 +95,7 @@ const MAX_PAGES = 200;
               <option value="distance">Nearest to me</option>
             </select>
           </label>
+          <app-view-toggle />
         </div>
 
         @if (chips().length) {
@@ -109,7 +112,7 @@ const MAX_PAGES = 200;
         <!-- Results -->
         <div class="mt-6" data-tour="results">
           @if (loading()) {
-            <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="listings grid gap-5 sm:grid-cols-2 xl:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
               @for (i of [1, 2, 3, 4, 5, 6]; track i) { <app-card-skeleton /> }
             </div>
           } @else if (failed()) {
@@ -140,9 +143,9 @@ const MAX_PAGES = 200;
             } @else if (partial()) {
               <p class="mb-4 rounded-2xl bg-sunk px-4 py-3 text-sm text-ink-3">No listing matches every word you typed, so these match some of them.</p>
             }
-            <div class="grid gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3" [class.opacity-50]="busy()" [attr.aria-busy]="busy()">
+            <div class="listings grid gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()" [class.opacity-50]="busy()" [attr.aria-busy]="busy()">
               @for (h of shown(); track h.entry.id; let i = $index) {
-                <app-business-card class="animate-fade-up" [style.animation-delay.ms]="(i % PAGE) * 35" [entry]="h.entry" [miles]="h.miles" />
+                <app-business-card [switchable]="true" class="animate-fade-up" [style.animation-delay.ms]="(i % PAGE) * 35" [entry]="h.entry" [miles]="h.miles" />
               }
             </div>
             @if (more()) {
@@ -244,6 +247,7 @@ const MAX_PAGES = 200;
   `,
 })
 export class SearchComponent implements OnDestroy {
+  readonly views = inject(ListingViewService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly data = inject(DataService);
