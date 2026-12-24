@@ -4,8 +4,21 @@ import { DirectoryEntry } from '../models/directory.model';
 import { expandEntries } from '../util/entry.util';
 import { SearchFilters, toParams } from '../util/search.util';
 
+/** Set when nothing in the typed place matched, so these are the closest listings instead. */
+export interface Nearby {
+  /** Some have the typed words. */
+  matches: boolean;
+  /** Some are places to eat that aren't known to serve the typed dish. */
+  food: boolean;
+  /** All are in the typed place itself. */
+  here: boolean;
+}
+
 export interface SearchPage {
   entries: DirectoryEntry[];
+  nearby?: Nearby;
+  /** Miles from the typed place, by listing id. Only with `nearby`. */
+  miles?: Record<string, number>;
   /** Listings that match in all, not just on this page. */
   total: number;
   /** True when no listing has every word, so these have only some of them. */
@@ -31,7 +44,7 @@ export class SearchService {
   private readonly api = inject(ApiService);
 
   async search(f: SearchFilters, origin: { lat: number; lng: number } | null, page: number, limit: number): Promise<SearchPage> {
-    const r = await this.get<Omit<SearchPage, 'entries'> & { items: Partial<DirectoryEntry>[] }>('/public/search', {
+    const r = await this.get<Omit<SearchPage, 'entries' | 'miles'> & { items: (Partial<DirectoryEntry> & { miles?: number })[] }>('/public/search', {
       ...toParams(f),
       // About 100 m is close enough to sort by, and says less about where the shopper is.
       ...(origin ? { lat: origin.lat.toFixed(3), lng: origin.lng.toFixed(3) } : {}),
@@ -39,7 +52,8 @@ export class SearchService {
       limit,
     });
     const { items, ...rest } = r;
-    return { ...rest, entries: expandEntries(items) };
+    const miles = r.nearby && Object.fromEntries(items.flatMap(i => (i.id && i.miles != null ? [[i.id, i.miles]] : [])));
+    return { ...rest, entries: expandEntries(items), ...(miles ? { miles } : {}) };
   }
 
   /** Businesses whose name has the typed words. */
