@@ -13,7 +13,8 @@ case $MODE in on|off) ;; *) echo "Say on or off, like this:  bash $0 on"; exit 1
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 aws amplify get-app --app-id "$APP" --query app > "$TMP/app.json"
-BRANCH=${BRANCH:-$(jq -r '.productionBranch.branchName // "main"' "$TMP/app.json")}
+BRANCH=${BRANCH:-$(jq -r '.productionBranch.branchName // ""' "$TMP/app.json")}
+[ -n "$BRANCH" ] || BRANCH=$(aws amplify list-branches --app-id "$APP" --query 'branches[0].branchName' --output text)
 HOST="https://$(echo "$BRANCH" | tr '/' '-').$APP.amplifyapp.com"
 cp "$TMP/app.json" "$HOME/apneyy-app-before-$APP-$(date +%Y%m%d%H%M%S).json"
 echo "App $(jq -r .name "$TMP/app.json"), branch $BRANCH"
