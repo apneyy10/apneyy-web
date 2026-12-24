@@ -6,6 +6,7 @@ import { isOpenNow, statusLine } from '../core/util/hours.util';
 import { DIETARY, labelFor } from '../core/constants/listing-options.constant';
 import { CoverComponent } from './cover.component';
 import { SaveButtonComponent } from './save-button.component';
+import { RatingComponent } from './rating.component';
 import { IconComponent } from './icon.component';
 import { ListingViewService } from '../core/ui/listing-view.service';
 import { FeaturesService } from '../core/ui/features.service';
@@ -13,7 +14,7 @@ import { FeaturesService } from '../core/ui/features.service';
 @Component({
   selector: 'app-business-card',
   standalone: true,
-  imports: [RouterLink, CoverComponent, SaveButtonComponent, IconComponent],
+  imports: [RouterLink, CoverComponent, SaveButtonComponent, IconComponent, RatingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -51,14 +52,10 @@ import { FeaturesService } from '../core/ui/features.service';
           }
           <p class="mt-0.5 hidden text-sm leading-snug text-ink-3 aslist:block">{{ place() }}</p>
           <p class="mt-0.5 text-sm text-ink-2 aslist:hidden"><app-icon class="mr-0.5 text-ink-3" [name]="categoryIcon()" /> {{ categoryLabel() }} <span class="text-ink-4">·</span> {{ e().city }}, {{ e().state }}</p>
+          <app-rating class="mt-1.5 aslist:hidden" [rating]="e().rating" />
         </div>
         <div class="hidden flex-col items-start gap-1.5 aslist:flex">
-          @if (e().rating; as r) {
-            <p class="flex items-center gap-2 text-sm text-ink-2">
-              <span class="inline-flex items-center gap-1 rounded-md bg-apneyyGreen px-2 py-0.5 text-[13px] font-bold text-white" [attr.aria-label]="r.average.toFixed(1) + ' out of 5 stars'">{{ r.average.toFixed(1) }} <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" /></svg></span>
-              {{ r.count.toLocaleString('en-US') }} {{ r.count === 1 ? 'rating' : 'ratings' }}
-            </p>
-          }
+          <app-rating [rating]="e().rating" />
           <p class="text-[13px] text-ink-2">
             <app-icon class="mr-0.5 text-ink-3" [name]="categoryIcon()" /> {{ categoryLabel() }}
             @if (miles() != null) { <span class="text-ink-4">·</span> {{ milesLabel() }} }
