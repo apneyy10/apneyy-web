@@ -19,12 +19,21 @@ export function slugify(s) {
     .replace(/^-+|-+$/g, '');
 }
 
+/** City names the imported data has in another script or with a district. */
+const CITY_FIXES = {
+  'ロサンゼルス': 'Los Angeles',
+  'ハーンドン': 'Herndon',
+  'クリーブランド': 'Cleveland',
+  'Towncenter, Jacksonville': 'Jacksonville',
+};
+
 /**
  * City names as typed by hand or copied from other sources ("san diego", "ASTORIA", "Matawan,", "Sterling VA 20164").
  * Same rule as tidyCity() in src/app/core/util/text.util.ts.
  */
 export function tidyCity(s) {
-  const city = str(s).replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');
+  const cleaned = str(s).replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');
+  const city = CITY_FIXES[cleaned] || cleaned;
   const shouting = city.length > 3 && city === city.toUpperCase();
   return city
     .split(/\s+/)
