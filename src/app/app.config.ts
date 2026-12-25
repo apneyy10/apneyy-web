@@ -28,9 +28,9 @@ export const appConfig: ApplicationConfig = {
       })
     ),
     provideHttpClient(withFetch()),
-    // Data fetched while prerendering ships inside the page, so hydration doesn't
-    // refetch it. The full directory is excluded: it's big and only search needs it.
-    provideClientHydration(withHttpTransferCacheOptions({ filter: req => !req.url.endsWith('/cities.json') })),
+    // A listing's data ships inside its page, so the browser doesn't fetch it again (on a page made on demand that
+    // would also ask the API again). Lists stay out: they are big, and the page already shows their first cards.
+    provideClientHydration(withHttpTransferCacheOptions({ filter: req => /^\/data\/(b\/|catalog\.json|features\.json)/.test(req.url) })),
     {
       provide: APP_INITIALIZER,
       multi: true,

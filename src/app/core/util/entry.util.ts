@@ -44,7 +44,7 @@ export const expandEntries = (list: Partial<DirectoryEntry>[] | null | undefined
 
 /**
  * The first import (a spreadsheet) gave every listing generic pictures that aren't of the business. They
- * came from these two hosts; owners' own uploads never do. scripts/listing-photos.mjs has the same rule.
+ * came from these two hosts; owners' own uploads never do. scripts/own-photos.mjs has the same rule.
  */
 const GENERIC_PHOTO = /^https:\/\/(apneyyimages\.s3\.|drive\.google\.com\/)/;
 

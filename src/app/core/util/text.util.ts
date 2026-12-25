@@ -20,7 +20,7 @@ const CITY_FIXES: Record<string, string> = {
 
 /**
  * City names as typed by hand or copied from other sources ("san diego", "ASTORIA", "Matawan,", "Sterling VA 20164").
- * Same rule as tidyCity() in scripts/build-data.mjs.
+ * Same rule as tidyCity() in scripts/listing-shape.mjs.
  */
 export function tidyCity(s: string): string {
   const cleaned = (s || '').trim().replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');

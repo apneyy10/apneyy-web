@@ -1,4 +1,4 @@
-# Build settings for AWS Amplify Hosting (static, prerendered).
+# Build settings for AWS Amplify Hosting. With pages on demand, scripts/hosting.mjs puts the server in the same folder (README).
 version: 1
 frontend:
   phases:

@@ -7,12 +7,14 @@
  * small JSON files under public/data/. Visitors browsing are then served
  * entirely by the CDN; only searching asks the API.
  *
- * Also writes public/sitemap.xml and prerender-routes.txt (one prerendered page
- * per business, category and city).
+ * Also writes public/sitemap.xml and prerender-routes.txt, the pages to prerender: one
+ * per business, category and city, or with APNEYY_ON_DEMAND=1 only the main ones. The
+ * server (server.ts) makes the others when somebody opens them.
  *
  * Env:
  *   SITE_URL             Canonical origin, default https://apneyy.com
  *   APNEYY_API_URL       The API to read, default `apiUrl` in src/environments/environment.ts
+ *   APNEYY_ON_DEMAND=1   Prerender only the main pages; needs hosting that runs server.ts
  *   APNEYY_SAMPLE_DATA=1 Use the bundled sample businesses (preview deployments only)
  *   APNEYY_FROM_LIVE=1   Reuse the live site's published listings (local testing without the API)
  *
@@ -25,7 +27,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleBusinesses } from './sample-data.mjs';
-import { optimizePhotos, ownPhotos, prunePhotos } from './listing-photos.mjs';
+import { optimizePhotos, prunePhotos } from './listing-photos.mjs';
+import { compact, similarTo, slugify, tidyCity, toEntry, toPublicBusiness } from './listing-shape.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'data');
@@ -33,6 +36,10 @@ const OUT = join(ROOT, 'public', 'data');
 const API_URL = (process.env.APNEYY_API_URL || /apiUrl: '([^']*)'/.exec(readFileSync(join(ROOT, 'src/environments/environment.ts'), 'utf8'))?.[1] || '').replace(/\/+$/, '');
 const SITE_URL = (process.env.SITE_URL || 'https://apneyy.com').replace(/\/+$/, '');
 const USE_SAMPLE = process.env.APNEYY_SAMPLE_DATA === '1';
+const ON_DEMAND = process.env.APNEYY_ON_DEMAND === '1' && !USE_SAMPLE;
+
+/** With APNEYY_ON_DEMAND: how many pages of each kind are still made by the build. */
+const PREBUILT = { businesses: 4000, cities: 1000, cityCategories: 1000 };
 
 async function api(path) {
   if (!API_URL) throw new Error('apiUrl is not set in src/environments/environment.ts');
@@ -122,220 +129,40 @@ async function fetchPublishedSnapshot() {
   return snap;
 }
 
-// ---------------------------------------------------------------------------
-// Shaping
-// ---------------------------------------------------------------------------
-const str = v => (typeof v === 'string' ? v.trim() : '');
-const arr = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : []);
-const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-
-export function slugify(s) {
-  return str(s)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}\s-]/gu, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-/** City names the imported data has in another script or with a district. */
-const CITY_FIXES = {
-  'ロサンゼルス': 'Los Angeles',
-  'ハーンドン': 'Herndon',
-  'クリーブランド': 'Cleveland',
-  'Towncenter, Jacksonville': 'Jacksonville',
-};
-
 /**
- * City names as typed by hand or copied from other sources ("san diego", "ASTORIA", "Matawan,", "Sterling VA 20164").
- * Same rule as tidyCity() in src/app/core/util/text.util.ts.
+ * The listings whose pages the build makes: those with content of their own (photos, a description, hours,
+ * reviews), then those in the biggest cities. Plus any the server can't make.
  */
-export function tidyCity(s) {
-  const cleaned = str(s).replace(/[\s,]+$/, '').replace(/,?\s+[A-Z]{2}\s+\d{5}(-\d{4})?$/, '');
-  const city = CITY_FIXES[cleaned] || cleaned;
-  const shouting = city.length > 3 && city === city.toUpperCase();
-  return city
-    .split(/\s+/)
-    .map((w, i) => {
-      if (i && /^(of|the|and|du|de|del|on|by)$/.test(w)) return w;
-      return shouting || /^\p{Ll}/u.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
-    })
-    .join(' ');
-}
-
-const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-
-function cleanHours(h) {
-  if (!h || typeof h !== 'object') return null;
-  const out = {};
-  let any = false;
-  for (const d of WEEKDAYS) {
-    const day = h[d];
-    const ranges = Array.isArray(day?.ranges)
-      ? day.ranges.filter(r => /^\d\d:\d\d$/.test(r?.open) && /^\d\d:\d\d$/.test(r?.close)).map(r => ({ open: r.open, close: r.close }))
-      : [];
-    out[d] = { isOpen: !!day?.isOpen && ranges.length > 0, ranges };
-    if (out[d].isOpen) any = true;
-  }
-  return any ? out : null;
-}
-
-function toMillis(v) {
-  if (!v) return 0;
-  const t = Date.parse(v);
-  return Number.isFinite(t) ? t : 0;
-}
-
-function cleanLinks(o) {
-  const out = {};
-  if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (str(v)) out[k] = str(v);
-  return out;
-}
-
-function cleanLanguageLine(l) {
-  if (!l || typeof l !== 'object' || !str(l.text) || !str(l.language)) return null;
-  return { language: str(l.language), text: str(l.text), english: str(l.english) };
-}
-
-/** The public shape of a business. Never includes owner, compliance or audit fields. */
-function toPublicBusiness(raw) {
-  const a = raw.address || {};
-  const city = tidyCity(a.city);
-  const state = str(a.state).toUpperCase();
-  const slug = slugify(raw.slug) || raw.id;
-  return {
-    id: raw.id,
-    slug,
-    name: str(raw.name),
-    nameNative: str(raw.nameNative),
-    category: str(raw.category) || 'other_service',
-    additionalCategories: arr(raw.additionalCategories).filter(c => c !== str(raw.category)).slice(0, 3),
-    connections: arr(raw.indianConnection),
-    cuisines: arr(raw.cuisines),
-    dietary: arr(raw.dietary),
-    services: arr(raw.services),
-    amenities: arr(raw.amenities),
-    tags: arr(raw.tags).slice(0, 20),
-    languages: arr(raw.languagesSpoken),
-    languageLine: cleanLanguageLine(raw.languageLine),
-    description: str(raw.description),
-    phone: str(raw.phone),
-    phoneDisplay: str(raw.phoneDisplay) || str(raw.phone),
-    email: str(raw.email),
-    website: str(raw.website),
-    menuUrl: str(raw.menuUrl),
-    orderingLinks: cleanLinks(raw.orderingLinks),
-    socialLinks: cleanLinks(raw.socialLinks),
-    // Service-area businesses keep their street private.
-    hideAddress: raw.hideAddress === true,
-    serviceArea: raw.hideAddress === true ? str(raw.serviceArea) : '',
-    address: {
-      line1: raw.hideAddress === true ? '' : str(a.line1),
-      line2: raw.hideAddress === true ? '' : str(a.line2),
-      city,
-      state,
-      postalCode: str(a.postalCode),
-      timezone: str(a.timezone) || 'America/New_York',
-      lat: num(a.lat),
-      lng: num(a.lng),
-    },
-    openingHours: cleanHours(raw.openingHours),
-    priceRange: str(raw.priceRange),
-    paymentMethods: arr(raw.paymentMethods),
-    featuredItems: (Array.isArray(raw.featuredItems) ? raw.featuredItems : [])
-      .filter(i => str(i?.name))
-      .slice(0, 12)
-      .map(i => ({ name: str(i.name), price: str(i.price), description: str(i.description), isVeg: !!i.isVeg })),
-    photos: ownPhotos(arr(raw.photos)).slice(0, 10),
-    logo: str(raw.logo),
-    licenseNumber: str(raw.licenseNumber),
-    createdAt: toMillis(raw.createdAt),
-    updatedAt: toMillis(raw.updatedAt),
-    rating: raw.rating?.count > 0 ? { average: raw.rating.average, count: raw.rating.count } : null,
-    cityKey: `${state.toLowerCase()}/${slugify(city)}`,
-  };
-}
-
-/** The compact card shape used by lists and carousels. The API's search sends the same shape. */
-function toEntry(b) {
-  return {
-    id: b.id,
-    slug: b.slug,
-    name: b.name,
-    nameNative: b.nameNative,
-    category: b.category,
-    extraCategories: b.additionalCategories,
-    city: b.address.city,
-    state: b.address.state,
-    postalCode: b.address.postalCode,
-    cityKey: b.cityKey,
-    street: b.address.line1,
-    phone: b.phone,
-    rating: b.rating,
-    tags: b.tags.slice(0, 8),
-    languages: b.languages,
-    dietary: b.dietary,
-    cuisines: b.cuisines,
-    services: b.services,
-    connections: b.connections,
-    priceRange: b.priceRange,
-    photo: b.photos[0] || '',
-    logo: b.logo,
-    summary: b.description.length > 160 ? b.description.slice(0, 157).replace(/\s+\S*$/, '') + '…' : b.description,
-    hours: b.openingHours,
-    timezone: b.address.timezone,
-    lat: b.address.lat,
-    lng: b.address.lng,
-    createdAt: b.createdAt,
-  };
-}
-
-function distanceKm(a, b) {
-  if (a.lat == null || b.lat == null) return null;
-  const R = 6371;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(x));
-}
-
-/** Up to 8 related businesses: same category nearby first, then same city. */
-function similarTo(b, entries) {
-  const me = { lat: b.address.lat, lng: b.address.lng };
-  return entries
-    .filter(e => e.id !== b.id)
-    .map(e => {
-      let score = 0;
-      if (e.category === b.category) score += 10;
-      if (e.cityKey === b.cityKey) score += 6;
-      else if (e.state === b.address.state) score += 2;
-      const d = distanceKm(me, e);
-      if (d != null) score += Math.max(0, 5 - d / 10);
-      score += e.tags.filter(t => b.tags.includes(t)).length;
-      return { e, score };
-    })
-    .filter(x => x.score >= 6)
-    .sort((x, y) => y.score - x.score)
-    .slice(0, 8)
-    .map(x => x.e);
+function mainListings(businesses, cityMap, ownSlugs) {
+  const content = b => [b.photos.length, b.logo, b.description, b.openingHours, b.rating, b.featuredItems.length].filter(Boolean).length;
+  const ranked = businesses
+    .map(b => ({ b, content: content(b), city: cityMap.get(b.cityKey).count }))
+    .sort((x, y) => y.content - x.content || y.city - x.city)
+    .map(x => x.b);
+  return ranked.filter((b, i) => i < PREBUILT.businesses || ownSlugs.has(b.slug));
 }
 
 /**
- * Lists repeat thousands of entries, so they're written without empty fields
- * (src/app/core/util/entry.util.ts puts the defaults back in the browser).
+ * Finds the listings around one, so that looking for similar ones doesn't go through the whole directory each
+ * time. Everything within about 60 miles is in the 3 x 3 squares of one degree around it.
  */
-function compact(e) {
-  const out = {};
-  for (const [k, v] of Object.entries(e)) {
-    if (v === '' || v === null || v === undefined || (Array.isArray(v) && !v.length)) continue;
-    if (k === 'timezone' && (!e.hours || v === 'America/New_York')) continue;
-    if (k === 'cityKey') continue; // rebuilt from state + city
-    out[k] = typeof v === 'number' && (k === 'lat' || k === 'lng') ? Math.round(v * 1e4) / 1e4 : v;
+function neighbours(entries) {
+  const squares = new Map();
+  const key = (lat, lng) => `${Math.floor(lat)}/${Math.floor(lng)}`;
+  for (const e of entries) {
+    if (e.lat == null || e.lng == null) continue;
+    const k = key(e.lat, e.lng);
+    if (!squares.has(k)) squares.set(k, []);
+    squares.get(k).push(e);
   }
-  return out;
+  return ({ category, address: { lat, lng } }) => {
+    if (lat == null || lng == null) return entries;
+    const near = [-1, 0, 1].flatMap(y => [-1, 0, 1].flatMap(x => squares.get(key(lat + y, lng + x)) ?? []));
+    // Too few of its kind nearby (itself included): look everywhere.
+    return near.filter(e => e.category === category).length > 8 ? near : entries;
+  };
 }
+
 const compactAll = list => list.map(compact);
 
 /** Listings per category data file. Big categories are split so a page never downloads thousands at once. */
@@ -444,6 +271,9 @@ async function main() {
     if (seen.has(b.slug)) b.slug = `${b.slug}-${b.id.slice(0, 5).toLowerCase()}`;
     seen.add(b.slug);
   }
+  // The API doesn't know these addresses, so the server can't make their pages.
+  const ownSlugs = new Set(published ? (published.ownSlugs ?? []) : businesses.map(b => b.slug));
+  if (!published) for (const r of raw) ownSlugs.delete(r.slug);
 
   businesses.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
   const entries = businesses.map(toEntry);
@@ -474,7 +304,7 @@ async function main() {
 
   write('catalog.json', { items: catalog });
   // Only read by the next build, as its fallback when the API can't be read.
-  if (!sample) write('snapshot.json', { generatedAt, sample, businesses, catalog, features });
+  if (!sample) write('snapshot.json', { generatedAt, sample, businesses, ownSlugs: [...ownSlugs], catalog, features });
   // Which search filters any listing can match. The site leaves the others out, since they would only ever find nothing.
   const used = key => [...new Set(entries.flatMap(e => e[key]))].sort();
   write('features.json', {
@@ -494,8 +324,10 @@ async function main() {
     languageCounts,
   });
 
-  for (const b of businesses) {
-    write(`b/${b.slug}.json`, { business: b, similar: compactAll(similarTo(b, entries)), sample });
+  const prebuilt = ON_DEMAND ? mainListings(businesses, cityMap, ownSlugs) : businesses;
+  const around = neighbours(entries);
+  for (const b of prebuilt) {
+    write(`b/${b.slug}.json`, { business: b, similar: compactAll(similarTo(b, around(b))), sample });
   }
   for (const id of Object.keys(categoryCounts)) {
     const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
@@ -517,13 +349,15 @@ async function main() {
       sample,
     });
   }
+  const byCity = new Map(cities.map(c => [c.key, []]));
+  for (const e of entries) byCity.get(e.cityKey).push(e);
   for (const c of cities) {
     write(`city/${c.key.replace('/', '-')}.json`, {
       city: c.city,
       state: c.state,
       key: c.key,
       categoryCounts: c.categories,
-      entries: compactAll(entries.filter(e => e.cityKey === c.key)),
+      entries: compactAll(byCity.get(c.key)),
       sample,
     });
   }
@@ -537,12 +371,12 @@ async function main() {
     for (const id of ids) if (c.categories[id] >= 2) cityCategoryPages.push(`/city/${c.key}/${id}`);
   }
 
-  // Prerender routes. Static pages are discovered from the router.
+  // Prerender routes. Static pages are discovered from the router. Cities come biggest first.
   const routes = [
-    ...businesses.map(b => `/business/${b.slug}`),
+    ...prebuilt.map(b => `/business/${b.slug}`),
     ...Object.keys(categoryCounts).map(id => `/category/${id}`),
-    ...cities.map(c => `/city/${c.key}`),
-    ...cityCategoryPages,
+    ...cities.slice(0, ON_DEMAND ? PREBUILT.cities : undefined).map(c => `/city/${c.key}`),
+    ...cityCategoryPages.slice(0, ON_DEMAND ? PREBUILT.cityCategories : undefined),
     ...events.map(e => `/events/${e.id}`),
   ];
   writeFileSync(join(ROOT, 'prerender-routes.txt'), routes.join('\n') + '\n');
