@@ -30,6 +30,7 @@ const PLURALS: Record<string, string> = {
   travel_agent: 'Travel agents',
   courier_delivery: 'Courier & parcel services',
   money_transfer: 'Money transfer & forex',
+  insurance: 'Insurance agents',
   laundry: 'Laundry & dry cleaners',
   auto_truck: 'Auto & truck repair shops',
   fitness_yoga: 'Yoga & fitness studios',

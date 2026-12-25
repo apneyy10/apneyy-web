@@ -9,7 +9,7 @@ export const FEATURE_DEFAULTS = {
   tour: false,
   /** Small 'Apneyy · “our own”' line above the home headline. */
   homeTagline: false,
-  /** Line under the home headline ("Restaurants, grocers, salons… free for everyone."). */
+  /** Line under the home headline ("Shops, salons, restaurants… free for everyone."). */
   homeSubtitle: false,
   /** Home hero stats strip (Businesses / Cities / Languages counts). */
   homeStats: false,
@@ -17,6 +17,8 @@ export const FEATURE_DEFAULTS = {
   homeCities: false,
   /** Home page red "Speak your language" band. Language filters on search stay. */
   homeLanguages: false,
+  /** Home "Food that respects your plate" (pure veg, Jain, halal, vegan). */
+  homeDiets: false,
   /** Home "For business owners / Your community is already looking for you" banner. */
   homeBusinessCta: false,
   /** Home "Questions, answered" FAQ (and its FAQ rich-result data). */

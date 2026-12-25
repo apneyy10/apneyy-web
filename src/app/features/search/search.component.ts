@@ -44,7 +44,7 @@ const MAX_PAGES = 200;
           <label class="relative flex-1">
             <span class="sr-only">Search</span>
             <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" /></svg>
-            <input class="apneyy-input !py-3 !pl-11" placeholder="Name, food, service or tag" [ngModel]="f().q" (ngModelChange)="typed({ q: $event })" name="q" autocomplete="off" />
+            <input class="apneyy-input !py-3 !pl-11" placeholder="Name, shop, service or dish" [ngModel]="f().q" (ngModelChange)="typed({ q: $event })" name="q" autocomplete="off" />
           </label>
           <label class="relative sm:w-64">
             <span class="sr-only">Where</span>

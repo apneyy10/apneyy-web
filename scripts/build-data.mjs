@@ -336,7 +336,60 @@ function compact(e) {
   }
   return out;
 }
+/**
+ * Finds the listings around one, so that looking for similar ones doesn't go through the whole directory each
+ * time. Everything within about 60 miles is in the 3 x 3 squares of one degree around it.
+ */
+function neighbours(entries) {
+  const squares = new Map();
+  const key = (lat, lng) => `${Math.floor(lat)}/${Math.floor(lng)}`;
+  for (const e of entries) {
+    if (e.lat == null || e.lng == null) continue;
+    const k = key(e.lat, e.lng);
+    if (!squares.has(k)) squares.set(k, []);
+    squares.get(k).push(e);
+  }
+  return ({ category, address: { lat, lng } }) => {
+    if (lat == null || lng == null) return entries;
+    const near = [-1, 0, 1].flatMap(y => [-1, 0, 1].flatMap(x => squares.get(key(lat + y, lng + x)) ?? []));
+    // Too few of its kind nearby (itself included): look everywhere.
+    return near.filter(e => e.category === category).length > 8 ? near : entries;
+  };
+}
+
+/** How much of phone and street a listing lacks: 0, 1 or 2. An address kept private isn't lacking. */
+const gaps = b => (b.phone ? 0 : 1) + (b.address.line1 || b.hideAddress ? 0 : 1);
+
 const compactAll = list => list.map(compact);
+
+/** Category id -> group: the site's built-in list, with the admin-managed catalog over it. */
+function categoryGroups(catalog) {
+  const source = readFileSync(join(ROOT, 'src/app/core/constants/listing-options.constant.ts'), 'utf8');
+  const groups = new Map([...source.matchAll(/\{ id: '(\w+)',[^\n]*? group: '(\w+)'/g)].map(m => [m[1], m[2]]));
+  if (!groups.size) throw new Error('No categories found in listing-options.constant.ts');
+  for (const item of catalog ?? []) if (item?.id && item.group) groups.set(item.id, item.group);
+  return groups;
+}
+
+/**
+ * The newest listings for the home page, taking one group of categories in turn and a different
+ * category each time while there is one. Most listings are restaurants, so the plain newest would
+ * nearly all be food. `entries` come in the site's own order, newest first.
+ */
+function newestMix(entries, groups, count = 12) {
+  const byGroup = new Map(['beauty', 'shopping', 'food', 'services', 'community', 'events'].map(g => [g, new Map()]));
+  for (const e of entries) {
+    const cats = byGroup.get(groups.get(e.category) ?? 'services') ?? byGroup.get('services');
+    if (!cats.has(e.category)) cats.set(e.category, []);
+    if (cats.get(e.category).length < count) cats.get(e.category).push(e);
+  }
+  // Within a group: the newest of each category, then the second newest of each, and so on. "Other business" only fills gaps.
+  const queues = [...byGroup.values()].map(cats => {
+    const lists = [...cats].sort(([a], [b]) => (a === 'other_service') - (b === 'other_service')).map(([, list]) => list);
+    return Array.from({ length: count }, (_, i) => lists.flatMap(l => l[i] ?? [])).flat();
+  });
+  return Array.from({ length: count }, (_, i) => queues.flatMap(q => q[i] ?? [])).flat().slice(0, count);
+}
 
 /** Listings per category data file. Big categories are split so a page never downloads thousands at once. */
 const CATEGORY_CHUNK = 120;
@@ -445,7 +498,8 @@ async function main() {
     seen.add(b.slug);
   }
 
-  businesses.sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+  // Listings that lack a phone or street come after the complete ones in every list.
+  businesses.sort((a, b) => gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name));
   const entries = businesses.map(toEntry);
 
   rmSync(OUT, { recursive: true, force: true });
@@ -487,15 +541,16 @@ async function main() {
     generatedAt,
     sample,
     total: entries.length,
-    newest: compactAll(entries.slice(0, 12)),
+    newest: compactAll(newestMix(entries, categoryGroups(catalog))),
     cities: cities.slice(0, 12).map(({ categories, ...c }) => c),
     cityCount: cities.length,
     categoryCounts,
     languageCounts,
   });
 
+  const around = neighbours(entries);
   for (const b of businesses) {
-    write(`b/${b.slug}.json`, { business: b, similar: compactAll(similarTo(b, entries)), sample });
+    write(`b/${b.slug}.json`, { business: b, similar: compactAll(similarTo(b, around(b))), sample });
   }
   for (const id of Object.keys(categoryCounts)) {
     const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
@@ -517,13 +572,15 @@ async function main() {
       sample,
     });
   }
+  const byCity = new Map(cities.map(c => [c.key, []]));
+  for (const e of entries) byCity.get(e.cityKey).push(e);
   for (const c of cities) {
     write(`city/${c.key.replace('/', '-')}.json`, {
       city: c.city,
       state: c.state,
       key: c.key,
       categoryCounts: c.categories,
-      entries: compactAll(entries.filter(e => e.cityKey === c.key)),
+      entries: compactAll(byCity.get(c.key)),
       sample,
     });
   }
@@ -537,9 +594,13 @@ async function main() {
     for (const id of ids) if (c.categories[id] >= 2) cityCategoryPages.push(`/city/${c.key}/${id}`);
   }
 
+  // A listing with neither phone nor street has too little for a page of its own in search engines: its page opens
+  // in the app from b/<slug>.json, but isn't prerendered or in the sitemap (business.component.ts marks it noindex).
+  const withPage = businesses.filter(b => gaps(b) < 2);
+
   // Prerender routes. Static pages are discovered from the router.
   const routes = [
-    ...businesses.map(b => `/business/${b.slug}`),
+    ...withPage.map(b => `/business/${b.slug}`),
     ...Object.keys(categoryCounts).map(id => `/category/${id}`),
     ...cities.map(c => `/city/${c.key}`),
     ...cityCategoryPages,
@@ -565,7 +626,7 @@ async function main() {
     for (const c of cities) sitemaps.places.push({ loc: `/city/${c.key}` });
     for (const loc of cityCategoryPages) sitemaps.places.push({ loc });
     for (const e of events) sitemaps.events.push({ loc: `/events/${e.id}`, lastmod: day(e.updatedAt) });
-    for (const b of businesses) sitemaps.businesses.push({ loc: `/business/${b.slug}`, lastmod: day(b.updatedAt), image: b.photos?.[0] });
+    for (const b of withPage) sitemaps.businesses.push({ loc: `/business/${b.slug}`, lastmod: day(b.updatedAt), image: b.photos?.[0] });
   }
   const CHUNK = 40000;
   const files = [];

@@ -1,7 +1,7 @@
 {
   "name": "Apneyy",
   "short_name": "Apneyy",
-  "description": "Find restaurants, shops and services near you.",
+  "description": "Find shops, services, restaurants and more near you.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fbfaf7",

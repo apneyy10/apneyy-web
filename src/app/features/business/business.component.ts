@@ -267,7 +267,7 @@ const LANGUAGE_CODES: Record<string, string> = {
                   </p>
                 } @else {
                   <address class="not-italic leading-relaxed text-ink-2">
-                    {{ b.address.line1 }}@if (b.address.line2) {, {{ b.address.line2 }}}<br />
+                    @if (b.address.line1) { {{ b.address.line1 }}@if (b.address.line2) {, {{ b.address.line2 }}}<br /> }
                     {{ b.address.city }}, {{ b.address.state }} {{ b.address.postalCode }}
                   </address>
                   <a [href]="directionsUrl()" target="_blank" rel="noopener" class="inline-block font-semibold text-brand hover:underline">Get directions →</a>
@@ -498,8 +498,10 @@ export class BusinessComponent {
     const where = `${b.address.city}, ${b.address.state}`;
     this.seo.set({
       title: `${b.name} · ${cat} in ${where}`,
-      description: b.description ? `${b.name} in ${where}. ${b.description}` : `${b.name} is a ${cat.toLowerCase()} in ${where}. Hours, phone, directions and reviews on Apneyy.`,
+      description: b.description ? `${b.name} in ${where}. ${b.description}` : `${b.name} is a ${cat.toLowerCase()} in ${where}. ${b.phone ? 'Phone, directions' : 'Directions'} and reviews on Apneyy.`,
       path: `/business/${b.slug}`,
+      // Same rule as in scripts/build-data.mjs, which doesn't prerender these.
+      noindex: !b.phone && !b.address.line1 && !b.hideAddress,
       image: b.photos[0],
       type: 'business.business',
       jsonLd: [this.schema(b), this.seo.breadcrumbs([

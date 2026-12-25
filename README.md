@@ -67,7 +67,8 @@ Keeping the site fresh: create an **incoming webhook** in Amplify and
 
 After many listings go live at once (`deploy/publish-places.sh` in `apneyy-api`), search finds them right away, but the home page, category and city
 lists and the sitemap need a rebuild. Start it once the script has finished, or those lists hold only part of them. Amplify refuses
-an output over 5 GB; 18,591 listings make about 24,000 pages and 2.7 GB.
+an output over 5 GB; 34,488 listings make about 39,000 pages and 4.4 GB, so this is close to full. Listings with neither phone nor street
+get no page of their own in the build or the sitemap; the app opens them from `public/data/b/`.
 
 `ng build` prerenders only the fixed pages. `scripts/prerender.mjs` then does the ones in `prerender-routes.txt` (business, category, city)
 and writes each to disk at once, because `ng build` keeps every page in memory and ran out of it on Amplify at 12,876 listings.
