@@ -17,10 +17,10 @@ import { IconComponent } from '../../shared/icon.component';
 import { PhotoComponent } from '../../shared/photo.component';
 import { COVERAGE, HAS_CANADA } from '../../core/seo/coverage';
 
-const ROTATING = ['biryani', 'a mehndi artist', 'a gurdwara', 'fresh paneer', 'a Bollywood DJ', 'masala chai', 'a saree shop', 'a pandit ji'];
+const ROTATING = ['a jeweler', 'a hair salon', 'a gurdwara', 'biryani', 'a truck mechanic', 'a saree shop', 'a yoga class', 'a temple'];
 
 const FAQ = [
-  { q: 'What is Apneyy?', a: `Apneyy (“our own”) is a free directory of businesses across ${COVERAGE} that feel like home: restaurants, grocers, salons, wedding pros, temples, gurdwaras, services and more.` },
+  { q: 'What is Apneyy?', a: `Apneyy (“our own”) is a free directory of businesses across ${COVERAGE} that feel like home: shops, salons, restaurants, grocers, wedding pros, temples, gurdwaras, repair shops, services and more.` },
   { q: 'Which businesses can be listed?', a: 'Any US business that is community-owned, sells food or products from back home, speaks our languages, or serves the community.' },
   { q: 'Is Apneyy free?', a: 'Yes. Searching is free for everyone, and businesses can list themselves for free.' },
   { q: 'How do I find places that speak my language?', a: 'Use the language filter on the search page, or tap a language on the home page, to find businesses where staff speak Hindi, Punjabi, Urdu, Bengali, Gujarati, Tamil, Telugu, Nepali and more.' },
@@ -61,7 +61,7 @@ const FAQ = [
         </h1>
         @if (features().homeSubtitle) {
           <p class="mx-auto mt-6 max-w-2xl animate-fade-up text-lg leading-relaxed text-ink-2 [animation-delay:160ms]">
-            Restaurants, grocers, salons, wedding pros, temples and everyday services across {{ coverage }}. Free for everyone.
+            Shops, salons, restaurants, grocers, wedding pros, temples and everyday services across {{ coverage }}. Free for everyone.
           </p>
         }
         <div class="relative z-30 mx-auto mt-9 max-w-3xl animate-fade-up text-left [animation-delay:240ms]" data-tour="search">
@@ -202,24 +202,45 @@ const FAQ = [
       </section>
     }
 
-    <!-- Dietary -->
-    <section class="apneyy-container mt-20" aria-labelledby="diet-h">
+    <!-- Every kind of business -->
+    <section class="apneyy-container mt-20" aria-labelledby="groups-h">
       <div class="text-center" appReveal>
-        <p class="apneyy-eyebrow">Eat the way you eat</p>
-        <h2 id="diet-h" class="apneyy-h2 mt-1">Food that respects your plate</h2>
+        <p class="apneyy-eyebrow">All in one place</p>
+        <h2 id="groups-h" class="apneyy-h2 mt-1">Every kind of business for you</h2>
       </div>
-      <div class="mt-8 grid grid-cols-2 gap-3" [class]="diets().length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-4'">
-        @for (d of diets(); track d.id; let i = $index) {
-          <a [routerLink]="'/search'" [queryParams]="d.params" [appReveal]="i" class="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl border border-line bg-ink p-5 max-md:last:odd:col-span-2 max-md:last:odd:aspect-[2/1] text-white transition hover:-translate-y-1 hover:shadow-lift sm:aspect-[4/3]">
-            <app-photo class="absolute inset-0 -z-10" [key]="'diet/' + d.id" sizes="(min-width: 768px) 25vw, 50vw" imgClass="transition duration-700 group-hover:scale-110" />
+      <div class="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">
+        @for (g of groupCards(); track g.id; let i = $index) {
+          <a [routerLink]="'/search'" [queryParams]="{ group: g.id }" [appReveal]="i % 3" class="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl border border-line bg-ink p-4 text-white transition hover:-translate-y-1 hover:shadow-lift sm:aspect-[4/3] sm:p-5">
+            <app-photo class="absolute inset-0 -z-10" [key]="'group/' + g.id" sizes="(min-width: 768px) 33vw, 50vw" imgClass="transition duration-700 group-hover:scale-110" />
             <div class="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
-            <span class="mb-auto grid h-10 w-10 place-items-center rounded-xl bg-white/90 text-xl text-brand shadow-sm"><app-icon [name]="d.icon" /></span>
-            <p class="font-display text-xl font-bold">{{ d.label }}</p>
-            <p class="mt-0.5 text-sm text-white/80">{{ d.hint }}</p>
+            <span class="mb-auto grid h-10 w-10 place-items-center rounded-xl bg-white/90 text-xl text-brand shadow-sm"><app-icon [name]="g.icon" /></span>
+            <p class="font-display text-lg font-bold leading-tight sm:text-xl">{{ g.label }}</p>
+            <p class="mt-1 line-clamp-2 text-xs leading-snug text-white/80 sm:text-sm">{{ g.hint }}</p>
           </a>
         }
       </div>
     </section>
+
+    <!-- Dietary -->
+    @if (features().homeDiets) {
+      <section class="apneyy-container mt-20" aria-labelledby="diet-h">
+        <div class="text-center" appReveal>
+          <p class="apneyy-eyebrow">Eat the way you eat</p>
+          <h2 id="diet-h" class="apneyy-h2 mt-1">Food that respects your plate</h2>
+        </div>
+        <div class="mt-8 grid grid-cols-2 gap-3" [class]="diets().length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-4'">
+          @for (d of diets(); track d.id; let i = $index) {
+            <a [routerLink]="'/search'" [queryParams]="d.params" [appReveal]="i" class="group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl border border-line bg-ink p-5 max-md:last:odd:col-span-2 max-md:last:odd:aspect-[2/1] text-white transition hover:-translate-y-1 hover:shadow-lift sm:aspect-[4/3]">
+              <app-photo class="absolute inset-0 -z-10" [key]="'diet/' + d.id" sizes="(min-width: 768px) 25vw, 50vw" imgClass="transition duration-700 group-hover:scale-110" />
+              <div class="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
+              <span class="mb-auto grid h-10 w-10 place-items-center rounded-xl bg-white/90 text-xl text-brand shadow-sm"><app-icon [name]="d.icon" /></span>
+              <p class="font-display text-xl font-bold">{{ d.label }}</p>
+              <p class="mt-0.5 text-sm text-white/80">{{ d.hint }}</p>
+            </a>
+          }
+        </div>
+      </section>
+    }
 
     <!-- How it works -->
     <section class="apneyy-container mt-20" aria-labelledby="how-h">
@@ -295,25 +316,43 @@ export class HomeComponent implements OnDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly floaters = [
-    { key: 'cat/restaurant', x: '6%', y: '20%', d: '0s' },
+    { key: 'cat/beauty_salon', x: '6%', y: '20%', d: '0s' },
     { key: 'cat/pooja_services', x: '86%', y: '16%', d: '1.2s' },
-    { key: 'cat/jewelry_store', x: '11%', y: '62%', d: '2.1s' },
-    { key: 'cat/bakery_cafe', x: '83%', y: '58%', d: '.6s' },
+    { key: 'cat/jewelry_store', x: '5%', y: '62%', d: '2.1s' },
+    { key: 'cat/restaurant', x: '87%', y: '58%', d: '.6s' },
     { key: 'cat/temple', x: '92%', y: '37%', d: '1.8s' },
-    { key: 'cat/quick_service', x: '2%', y: '41%', d: '2.6s' },
+    { key: 'cat/clothing_store', x: '2%', y: '41%', d: '2.6s' },
   ];
 
-  readonly popular = computed(() => [
-    { label: 'Biryani', icon: 'cooking-pot', params: { q: 'biryani' } },
-    { label: 'Dosa', icon: 'utensils-crossed', params: { q: 'dosa' } },
-    { label: 'Halal', icon: 'badge-check', params: this.dietSearch('halal') ?? {} },
-    this.featuresSvc.used('dietary', 'jain')
-      ? { label: 'Jain food', icon: 'hand-heart', params: { diet: 'jain' } }
-      : { label: 'Vegetarian', icon: 'salad', params: { q: 'vegetarian' } },
-    { label: 'Threading', icon: 'sparkles', params: { q: 'threading' } },
-    { label: 'Mithai', icon: 'candy', params: { cat: 'sweets_mithai' } },
-    { label: 'Grocery', icon: 'shopping-cart', params: { cat: 'grocery_store' } },
-  ]);
+  /** One tap into different kinds of business. A category without listings is left out. */
+  readonly popular = computed(() => {
+    const counts = this.home()?.categoryCounts;
+    return [
+      { label: 'Salons', cat: 'beauty_salon' },
+      { label: 'Groceries', cat: 'grocery_store' },
+      { label: 'Jewelry', cat: 'jewelry_store' },
+      { label: 'Auto repair', cat: 'auto_truck' },
+      { label: 'Restaurants', cat: 'restaurant' },
+      { label: 'Temples', cat: 'temple' },
+      { label: 'Clothing', cat: 'clothing_store' },
+    ]
+      .filter(p => !counts || counts[p.cat])
+      .map(p => ({ label: p.label, icon: this.cats.icon(p.cat), params: { cat: p.cat } }));
+  });
+
+  /** The category groups, each naming its three biggest categories. */
+  readonly groupCards = computed(() => {
+    const counts = this.home()?.categoryCounts ?? {};
+    return this.cats.mixedGroups().map(g => ({
+      ...g,
+      hint: g.categories
+        .filter(c => c.id !== 'other_service')
+        .sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0))
+        .slice(0, 3)
+        .map(c => c.label)
+        .join(', '),
+    }));
+  });
 
   private readonly allDiets = [
     { id: 'pure_veg', label: 'Pure veg', icon: 'salad', hint: 'No meat, no eggs' },
@@ -329,7 +368,7 @@ export class HomeComponent implements OnDestroy {
 
   readonly why = [
     { icon: 'badge-check', title: 'Real people behind it', body: 'Spotted a closed shop or a wrong number? Report it on the listing and our team will take a look.' },
-    { icon: 'search', title: 'Your food, your community', body: 'Search by dish, shop or service, in any city or ZIP code, or use your current location to see what’s close.' },
+    { icon: 'search', title: 'Everything your community needs', body: 'Search by shop, service, place or dish, in any city or ZIP code, or use your current location to see what’s close.' },
     { icon: 'zap', title: 'Fast, free, no clutter', body: 'No sign-up needed to search. Save favourites in one tap and find them again on your Saved page.' },
   ];
 
@@ -342,9 +381,10 @@ export class HomeComponent implements OnDestroy {
   readonly visibleCats = computed(() => {
     const g = this.group();
     const counts = this.home()?.categoryCounts ?? {};
+    if (!g) return this.cats.mixed(counts);
     return this.cats
       .all()
-      .filter(c => !g || c.group === g)
+      .filter(c => c.group === g)
       .sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
   });
 
@@ -352,9 +392,9 @@ export class HomeComponent implements OnDestroy {
 
   constructor() {
     this.seo.set({
-      title: 'Apneyy · Restaurants, shops & services near you',
+      title: 'Apneyy · Local shops, services, restaurants & more near you',
       description:
-        `Discover restaurants, grocery stores, salons, wedding vendors, temples, gurdwaras and services across ${COVERAGE}. Verified listings, searchable by language, diet and city.`,
+        `Discover shops, salons, restaurants, grocery stores, auto repair, wedding vendors, temples, gurdwaras and services across ${COVERAGE}. Search by name, category or city.`,
       path: '/',
       jsonLd: [
         {

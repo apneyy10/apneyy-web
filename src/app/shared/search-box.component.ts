@@ -97,7 +97,7 @@ interface Suggestion {
 })
 export class SearchBoxComponent {
   readonly size = input<'lg' | 'sm'>('lg');
-  readonly placeholder = input('Biryani, mehndi, gurdwara, grocery…');
+  readonly placeholder = input('Salon, jeweler, temple, biryani…');
   readonly initialQ = input('');
   readonly initialWhere = input('');
 
@@ -142,9 +142,10 @@ export class SearchBoxComponent {
     }
     const q = fold(this.q()).trim();
     if (!q) {
+      // One of each kind of business.
       return this.cats
-        .all()
-        .slice(0, 6)
+        .mixedGroups()
+        .flatMap(g => g.categories.slice(0, 1))
         .map(c => ({ kind: 'category' as const, label: c.label, sub: 'Category', icon: c.icon || 'store', image: this.cats.image(c.id), run: () => this.goCategory(c.id) }));
     }
     for (const c of this.cats.all()) {

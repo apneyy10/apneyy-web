@@ -338,6 +338,35 @@ function compact(e) {
 }
 const compactAll = list => list.map(compact);
 
+/** Category id -> group: the site's built-in list, with the admin-managed catalog over it. */
+function categoryGroups(catalog) {
+  const source = readFileSync(join(ROOT, 'src/app/core/constants/listing-options.constant.ts'), 'utf8');
+  const groups = new Map([...source.matchAll(/\{ id: '(\w+)',[^\n]*? group: '(\w+)'/g)].map(m => [m[1], m[2]]));
+  if (!groups.size) throw new Error('No categories found in listing-options.constant.ts');
+  for (const item of catalog ?? []) if (item?.id && item.group) groups.set(item.id, item.group);
+  return groups;
+}
+
+/**
+ * The newest listings for the home page, taking one group of categories in turn and a different
+ * category each time while there is one. Most listings are restaurants, so the plain newest would
+ * nearly all be food. `entries` come in the site's own order, newest first.
+ */
+function newestMix(entries, groups, count = 12) {
+  const byGroup = new Map(['beauty', 'shopping', 'food', 'services', 'community', 'events'].map(g => [g, new Map()]));
+  for (const e of entries) {
+    const cats = byGroup.get(groups.get(e.category) ?? 'services') ?? byGroup.get('services');
+    if (!cats.has(e.category)) cats.set(e.category, []);
+    if (cats.get(e.category).length < count) cats.get(e.category).push(e);
+  }
+  // Within a group: the newest of each category, then the second newest of each, and so on. "Other business" only fills gaps.
+  const queues = [...byGroup.values()].map(cats => {
+    const lists = [...cats].sort(([a], [b]) => (a === 'other_service') - (b === 'other_service')).map(([, list]) => list);
+    return Array.from({ length: count }, (_, i) => lists.flatMap(l => l[i] ?? [])).flat();
+  });
+  return Array.from({ length: count }, (_, i) => queues.flatMap(q => q[i] ?? [])).flat().slice(0, count);
+}
+
 /** Listings per category data file. Big categories are split so a page never downloads thousands at once. */
 const CATEGORY_CHUNK = 120;
 
@@ -487,7 +516,7 @@ async function main() {
     generatedAt,
     sample,
     total: entries.length,
-    newest: compactAll(entries.slice(0, 12)),
+    newest: compactAll(newestMix(entries, categoryGroups(catalog))),
     cities: cities.slice(0, 12).map(({ categories, ...c }) => c),
     cityCount: cities.length,
     categoryCounts,
