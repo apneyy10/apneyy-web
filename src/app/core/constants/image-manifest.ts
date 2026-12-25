@@ -298,6 +298,30 @@ export const IMAGES: Record<string, ImageEntry> = {
     ],
     "alt": "Banknotes from around the world"
   },
+  "cat/insurance": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "Two people going over papers at a desk"
+  },
+  "cat/insurance-2": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "A model house with a set of keys"
+  },
+  "cat/insurance-3": {
+    "widths": [
+      480,
+      960,
+      1440
+    ],
+    "alt": "A person signing a document"
+  },
   "cat/laundry": {
     "widths": [
       480,

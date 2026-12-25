@@ -40,7 +40,7 @@ const PAGE = 24;
           @if (cat()) {
             {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}
           } @else {
-            {{ data()?.entries?.length ?? 0 }} {{ data()?.entries?.length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}: food, shopping, services and community.
+            {{ data()?.entries?.length ?? 0 }} {{ data()?.entries?.length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}: shopping, services, food and community.
           }
         </p>
       </div>
