@@ -41,7 +41,7 @@ const PAGE = 24;
           <span class="grid h-16 w-16 shrink-0 animate-scale-in place-items-center rounded-2xl bg-white text-3xl text-brand shadow-card"><app-icon [name]="icon()" /></span>
           <div>
             <h1 class="animate-fade-up font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ plural() }} in {{ coverage }}</h1>
-            <p class="mt-1 text-ink-2">{{ count().toLocaleString('en-US') }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy, checked by our team.</p>
+            <p class="mt-1 text-ink-2">{{ count().toLocaleString('en-US') }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy</p>
           </div>
         </div>
         @if (data()?.cities?.length) {

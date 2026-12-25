@@ -59,7 +59,7 @@ import { COVERAGE } from '../core/seo/coverage';
       <div class="border-t border-white/10">
         <div class="apneyy-container flex flex-col gap-2 py-6 text-xs text-white/50 sm:flex-row sm:justify-between">
           <p>© {{ year }} Apneyy. Made with <app-icon name="heart" class="text-brand" /><span class="sr-only">love</span> for our community.</p>
-          <p>Listings are shared by business owners and checked by our team.</p>
+          <p>Listings come from business owners and public sources.</p>
         </div>
         <p class="apneyy-container pb-6 text-xs text-white/50">Business data includes Foursquare OS Places, © Foursquare Labs, Inc., Apache License 2.0. <a routerLink="/data-sources" class="underline hover:text-white">Data Sources</a></p>
       </div>
