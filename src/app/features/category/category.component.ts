@@ -76,6 +76,14 @@ const PAGE = 24;
           <div class="mt-10 text-center" (appLoadMore)="more()">
             <button type="button" class="apneyy-btn-outline" [disabled]="fetching()" (click)="more()">{{ fetching() ? 'Loading…' : 'Show more' }}</button>
           </div>
+        } @else if (cutOff()) {
+          <div class="mt-10 text-center">
+            <p class="text-ink-2">Looking for more {{ plural().toLowerCase() }}? Pick your city or search near you.</p>
+            <div class="mt-4 flex flex-wrap justify-center gap-3">
+              <a routerLink="/cities" class="apneyy-btn-outline">Browse cities</a>
+              <a routerLink="/search" [queryParams]="{ cat: id() }" class="apneyy-btn-primary">Search {{ plural().toLowerCase() }}</a>
+            </div>
+          </div>
         }
       } @else if (hasMore()) {
         <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()" (appLoadMore)="more()">
@@ -135,6 +143,9 @@ export class CategoryComponent {
     return l;
   });
   readonly hasMore = computed(() => this.list().length > this.limit() || this.morePages());
+
+  /** The category has more listings than can be scrolled through here (CATEGORY_MAX_CHUNKS in build-data.mjs). */
+  readonly cutOff = computed(() => !this.hasMore() && this.count() > (this.data()?.entries.length ?? 0) + this.extra().length);
 
   constructor() {
     // A new category starts from its first chunk again.
