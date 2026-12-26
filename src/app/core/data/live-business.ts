@@ -68,6 +68,7 @@ export async function fetchLiveBusiness(api: ApiService, slug: string): Promise<
     photos: ownPhotos(arr(d['photos'])),
     logo: str(d['logo']),
     licenseNumber: str(d['licenseNumber']),
+    claimable: d['claimable'] !== false,
     createdAt: millis(d['createdAt']),
     updatedAt: millis(d['updatedAt']),
     cityKey: `${state.toLowerCase()}/${slugify(city)}`,

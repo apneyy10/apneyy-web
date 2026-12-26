@@ -111,6 +111,8 @@ export interface PublicBusiness {
   photos: string[];
   logo: string;
   licenseNumber: string;
+  /** Nobody manages it yet, so its owner can ask to. */
+  claimable: boolean;
   createdAt: number;
   updatedAt: number;
   /** As of the last build. Null when nobody has reviewed it; missing when we don't know. */
