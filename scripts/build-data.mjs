@@ -185,17 +185,41 @@ function cleanLanguageLine(l) {
   return { language: str(l.language), text: str(l.text), english: str(l.english) };
 }
 
+/**
+ * Names copied from other sources can carry characters nobody sees, or that show as empty boxes.
+ * The joiners some scripts need (U+200C, U+200D) stay. Same rule as tidyName() in src/app/core/util/text.util.ts.
+ */
+export function tidyName(s) {
+  return str(s).replace(/[\p{Cc}\p{Co}\u200b\u200e\u200f\u2028-\u202e\u2060\ufeff\ufffd]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** A filter shows once this many listings can match it. With fewer, nearly every search it is used in comes back empty. */
+const MIN_FOR_FILTER = 10;
+
+/** Which search filters enough listings can match. The site leaves the others out. */
+export function usedFilters(entries) {
+  const used = key => {
+    const counts = new Map();
+    for (const e of entries) for (const v of new Set(e[key])) counts.set(v, (counts.get(v) || 0) + 1);
+    return [...counts].filter(([, n]) => n >= MIN_FOR_FILTER).map(([v]) => v).sort();
+  };
+  return { languages: used('languages'), dietary: used('dietary'), services: used('services'), hours: entries.filter(e => e.hours).length >= MIN_FOR_FILTER };
+}
+
 /** The public shape of a business. Never includes owner, compliance or audit fields. */
 function toPublicBusiness(raw) {
   const a = raw.address || {};
   const city = tidyCity(a.city);
   const state = str(a.state).toUpperCase();
   const slug = slugify(raw.slug) || raw.id;
+  const name = tidyName(raw.name);
+  const nameNative = tidyName(raw.nameNative);
   return {
     id: raw.id,
     slug,
-    name: str(raw.name),
-    nameNative: str(raw.nameNative),
+    name,
+    // Some owners type the same name twice.
+    nameNative: nameNative.toLowerCase() === name.toLowerCase() ? '' : nameNative,
     category: str(raw.category) || 'other_service',
     additionalCategories: arr(raw.additionalCategories).filter(c => c !== str(raw.category)).slice(0, 3),
     connections: arr(raw.indianConnection),
@@ -504,11 +528,9 @@ async function main() {
   }
 
   write('catalog.json', { items: catalog });
-  // Which search filters any listing can match. The site leaves the others out, since they would only ever find nothing.
-  const used = key => [...new Set(entries.flatMap(e => e[key]))].sort();
   write('features.json', {
     web: features,
-    filters: { languages: used('languages'), dietary: used('dietary'), services: used('services'), hours: entries.some(e => e.hours) },
+    filters: usedFilters(entries),
   });
   write('events.json', { generatedAt, events });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });

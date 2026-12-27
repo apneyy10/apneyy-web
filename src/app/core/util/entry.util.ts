@@ -1,5 +1,5 @@
 import { DirectoryEntry } from '../models/directory.model';
-import { slugify, tidyCity } from './text.util';
+import { ownScriptName, slugify, tidyCity, tidyName } from './text.util';
 
 /**
  * Lists in public/data are written without empty fields to keep them small
@@ -11,8 +11,8 @@ export function expandEntry(e: Partial<DirectoryEntry>): DirectoryEntry {
   return {
     id: e.id ?? '',
     slug: e.slug ?? '',
-    name: e.name ?? '',
-    nameNative: e.nameNative ?? '',
+    name: tidyName(e.name ?? ''),
+    nameNative: ownScriptName(e.nameNative ?? '', e.name ?? ''),
     category: e.category ?? 'other_service',
     extraCategories: e.extraCategories ?? [],
     city,

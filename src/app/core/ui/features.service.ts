@@ -10,7 +10,7 @@ export interface UsedFilters {
   languages: string[];
   dietary: string[];
   services: string[];
-  /** Some listing has opening hours, so "Open now" can find something. */
+  /** Enough listings have opening hours, so "Open now" can find something. */
   hours: boolean;
 }
 
