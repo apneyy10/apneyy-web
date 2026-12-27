@@ -32,7 +32,7 @@ export const CATEGORY_GROUPS: readonly { id: CategoryGroupId; label: string; ico
 /** Stored in the listing's `category` field. Ids match the earlier staff-entered data. */
 export const CATEGORIES: readonly CategoryOption[] = [
   // Food & dining
-  { id: 'restaurant', label: 'Restaurant', icon: 'utensils-crossed', group: 'food', suggestedTags: ['Biryani', 'Tandoor', 'Dosa', 'Thali', 'Lunch Buffet', 'Chaat'] },
+  { id: 'restaurant', label: 'Indian / Desi Restaurant', icon: 'utensils-crossed', group: 'food', suggestedTags: ['Biryani', 'Tandoor', 'Dosa', 'Thali', 'Lunch Buffet', 'Chaat'] },
   { id: 'quick_service', label: 'Quick service & takeout', icon: 'sandwich', group: 'food', suggestedTags: ['Kathi Rolls', 'Vada Pav', 'Combo Meals', 'Late Night'] },
   { id: 'sweets_mithai', label: 'Sweets & snacks', icon: 'candy', group: 'food', suggestedTags: ['Mithai', 'Kaju Katli', 'Namkeen', 'Diwali Boxes', 'Jalebi'] },
   { id: 'bakery_cafe', label: 'Bakery & chai café', icon: 'coffee', group: 'food', suggestedTags: ['Masala Chai', 'Rusk', 'Puffs', 'Eggless Cakes'] },
@@ -67,6 +67,7 @@ export const CATEGORIES: readonly CategoryOption[] = [
   { id: 'travel_agent', label: 'Travel agent', icon: 'plane', group: 'services', suggestedTags: ['Flights Home', 'Tour Packages', 'Group Travel'] },
   { id: 'courier_delivery', label: 'Courier & parcels abroad', icon: 'package', group: 'services', suggestedTags: ['International Courier', 'Parcel Service', 'Door Pickup'] },
   { id: 'money_transfer', label: 'Money transfer & forex', icon: 'banknote', group: 'services', suggestedTags: ['Send Money Home', 'Currency Exchange'] },
+  { id: 'insurance', label: 'Insurance', icon: 'shield-check', group: 'services', suggestedTags: ['Auto Insurance', 'Home Insurance', 'Life Insurance', 'Business Insurance'] },
   { id: 'laundry', label: 'Laundry & dry cleaning', icon: 'washing-machine', group: 'services', suggestedTags: ['Saree Care', 'Dry Cleaning', 'Wash & Fold'] },
   { id: 'auto_truck', label: 'Auto & truck repair', icon: 'wrench', group: 'services', suggestedTags: ['Semi Truck Repair', 'Diesel Mechanic', 'DOT Inspection', 'Tires'] },
   { id: 'fitness_yoga', label: 'Yoga & fitness', icon: 'flower-2', group: 'services', suggestedTags: ['Hatha Yoga', 'Pranayama', 'Meditation', 'Bhangra Fitness'] },
@@ -208,6 +209,7 @@ export const SCHEMA_TYPES: Readonly<Record<string, string>> = {
   travel_agent: 'TravelAgency',
   courier_delivery: 'LocalBusiness',
   money_transfer: 'FinancialService',
+  insurance: 'InsuranceAgency',
   laundry: 'DryCleaningOrLaundry',
   auto_truck: 'AutoRepair',
   fitness_yoga: 'ExerciseGym',

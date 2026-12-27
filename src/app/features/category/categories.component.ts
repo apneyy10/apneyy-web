@@ -17,7 +17,7 @@ import { PhotoComponent } from '../../shared/photo.component';
     <div class="apneyy-container py-12">
       <p class="apneyy-eyebrow">Browse</p>
       <h1 class="mt-1 font-display text-4xl font-bold tracking-tight">All categories</h1>
-      <p class="mt-2 max-w-2xl text-ink-2">From biryani to bridal mehndi, everything our community looks for, in one place.</p>
+      <p class="mt-2 max-w-2xl text-ink-2">From jewelry and salons to temples, truck repair and restaurants, everything our community looks for, in one place.</p>
       <div class="mt-10 space-y-12">
         @for (g of cats.groups(); track g.id) {
           <section [attr.aria-labelledby]="'g-' + g.id">
@@ -51,7 +51,7 @@ export class CategoriesComponent {
   constructor() {
     inject(SeoService).set({
       title: 'All categories',
-      description: 'Browse every kind of business on Apneyy: restaurants, sweets, grocery, clothing, jewelry, salons, mehndi, wedding vendors, temples, gurdwaras and services.',
+      description: 'Browse every kind of business on Apneyy: clothing, jewelry, salons, restaurants, grocery, auto repair, wedding vendors, temples, gurdwaras and services.',
       path: '/categories',
     });
   }

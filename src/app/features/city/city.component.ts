@@ -7,7 +7,7 @@ import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
 import { stateName } from '../../core/constants/geography.constant';
-import { categoryPlural, cityCategoryIndexable } from '../../core/seo/category-names';
+import { categoryPlural, cityCategoryIndexable, inSentence } from '../../core/seo/category-names';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
@@ -40,7 +40,7 @@ const PAGE = 24;
           @if (cat()) {
             {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}
           } @else {
-            {{ data()?.entries?.length ?? 0 }} {{ data()?.entries?.length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}: food, shopping, services and community.
+            {{ data()?.entries?.length ?? 0 }} {{ data()?.entries?.length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}: shopping, services, food and community.
           }
         </p>
       </div>
@@ -139,7 +139,7 @@ export class CityComponent {
       const known = !!d && !!d.categoryCounts?.[cat];
       this.seo.set({
         title: `${plural} in ${city}, ${state}`,
-        description: `${n} ${plural.toLowerCase()} in ${city}, ${stateName(state)}. Hours, phone numbers, directions and reviews.`,
+        description: `${n} ${inSentence(plural)} in ${city}, ${stateName(state)}. Hours, phone numbers, directions and reviews.`,
         path: `${base}/${cat}`,
         noindex: !known || !cityCategoryIndexable(n, Object.keys(d.categoryCounts ?? {}).length),
         jsonLd: [
@@ -159,7 +159,7 @@ export class CityComponent {
     const top = Object.entries(d?.categoryCounts ?? {})
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
-      .map(([id]) => this.catSvc.label(id).toLowerCase())
+      .map(([id]) => inSentence(this.catSvc.label(id)))
       .join(', ');
     this.seo.set({
       title: `Businesses in ${city}, ${state}`,

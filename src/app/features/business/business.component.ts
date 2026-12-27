@@ -5,8 +5,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Observable, catchError, from, map, of, switchMap, tap } from 'rxjs';
+import { LeadsService } from '../../core/data/leads.service';
 import { DataService } from '../../core/data/data.service';
 import { CategoryService } from '../../core/data/category.service';
+import { withArticle } from '../../core/seo/category-names';
 import { SeoService } from '../../core/seo/seo.service';
 import { RecentService } from '../../core/member/recent.service';
 import { ToastService } from '../../core/ui/toast.service';
@@ -98,6 +100,9 @@ const LANGUAGE_CODES: Record<string, string> = {
             <div class="overflow-hidden rounded-3xl" style="view-transition-name: business-hero">
               <app-cover class="aspect-[16/9] max-h-[26rem] w-full md:aspect-[21/8]" [src]="b.photos[0] || ''" [alt]="b.name" [category]="b.category" [seed]="b.id" [eager]="true" iconSize="6rem" sizes="(min-width: 1280px) 1216px, 100vw" />
             </div>
+            @if (!b.photos.length && b.claimable !== false) {
+              <p class="mt-3 text-sm text-ink-3">Is this your business? <a [href]="claimUrl()" class="font-semibold text-brand hover:underline">Add your photos</a></p>
+            }
           }
         </div>
 
@@ -144,13 +149,13 @@ const LANGUAGE_CODES: Record<string, string> = {
 
             <div class="flex animate-fade-up flex-wrap gap-2 [animation-delay:100ms]">
               @if (b.phone) {
-                <a [href]="'tel:' + b.phone" class="apneyy-btn-primary !h-11"><app-icon name="phone" /> Call</a>
+                <a [href]="'tel:' + b.phone" (click)="leads.count(b.id, 'call')" class="apneyy-btn-primary !h-11"><app-icon name="phone" /> Call</a>
               }
               @if (!b.hideAddress) {
-                <a [href]="directionsUrl()" target="_blank" rel="noopener" class="apneyy-btn-outline !h-11"><app-icon name="navigation" /> Directions</a>
+                <a [href]="directionsUrl()" (click)="leads.count(b.id, 'directions')" target="_blank" rel="noopener" class="apneyy-btn-outline !h-11"><app-icon name="navigation" /> Directions</a>
               }
               @if (b.website) {
-                <a [href]="link(b.website)" target="_blank" rel="noopener nofollow" class="apneyy-btn-outline !h-11"><app-icon name="globe" /> Website</a>
+                <a [href]="link(b.website)" (click)="leads.count(b.id, 'website')" target="_blank" rel="noopener nofollow" class="apneyy-btn-outline !h-11"><app-icon name="globe" /> Website</a>
               }
               <button type="button" class="apneyy-btn-outline !h-11" (click)="share()"><app-icon name="share-2" /> Share</button>
               <app-save-button variant="outline" [businessId]="b.id" [name]="b.name" />
@@ -207,7 +212,7 @@ const LANGUAGE_CODES: Record<string, string> = {
                 <h2 class="font-display text-2xl font-bold">Order online</h2>
                 <div class="mt-4 flex flex-wrap gap-2">
                   @for (o of orderLinks(); track o.label) {
-                    <a [href]="o.url" target="_blank" rel="noopener nofollow" class="apneyy-btn-outline">{{ o.label }} ↗</a>
+                    <a [href]="o.url" (click)="leads.count(b.id, 'order')" target="_blank" rel="noopener nofollow" class="apneyy-btn-outline">{{ o.label }} ↗</a>
                   }
                 </div>
               </section>
@@ -267,14 +272,14 @@ const LANGUAGE_CODES: Record<string, string> = {
                   </p>
                 } @else {
                   <address class="not-italic leading-relaxed text-ink-2">
-                    {{ b.address.line1 }}@if (b.address.line2) {, {{ b.address.line2 }}}<br />
+                    @if (b.address.line1) { {{ b.address.line1 }}@if (b.address.line2) {, {{ b.address.line2 }}}<br /> }
                     {{ b.address.city }}, {{ b.address.state }} {{ b.address.postalCode }}
                   </address>
-                  <a [href]="directionsUrl()" target="_blank" rel="noopener" class="inline-block font-semibold text-brand hover:underline">Get directions →</a>
+                  <a [href]="directionsUrl()" (click)="leads.count(b.id, 'directions')" target="_blank" rel="noopener" class="inline-block font-semibold text-brand hover:underline">Get directions →</a>
                 }
-                @if (b.phone) { <p><a [href]="'tel:' + b.phone" class="inline-flex items-center gap-2 font-semibold text-ink hover:text-brand"><app-icon name="phone" class="text-ink-3" /> {{ b.phoneDisplay }}</a></p> }
-                @if (b.email) { <p><a [href]="'mailto:' + b.email" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="mail" class="text-ink-3" /> {{ b.email }}</a></p> }
-                @if (b.website) { <p><a [href]="link(b.website)" target="_blank" rel="noopener nofollow" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="globe" class="text-ink-3" /> {{ b.website.replace('https://', '').replace('http://', '') }}</a></p> }
+                @if (b.phone) { <p><a [href]="'tel:' + b.phone" (click)="leads.count(b.id, 'call')" class="inline-flex items-center gap-2 font-semibold text-ink hover:text-brand"><app-icon name="phone" class="text-ink-3" /> {{ b.phoneDisplay }}</a></p> }
+                @if (b.email) { <p><a [href]="'mailto:' + b.email" (click)="leads.count(b.id, 'email')" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="mail" class="text-ink-3" /> {{ b.email }}</a></p> }
+                @if (b.website) { <p><a [href]="link(b.website)" (click)="leads.count(b.id, 'website')" target="_blank" rel="noopener nofollow" class="inline-flex items-center gap-2 break-all text-ink-2 hover:text-brand"><app-icon name="globe" class="text-ink-3" /> {{ b.website.replace('https://', '').replace('http://', '') }}</a></p> }
                 @if (socials().length) {
                   <div class="flex flex-wrap gap-2 pt-1">
                     @for (s of socials(); track s.label) { <a [href]="s.url" target="_blank" rel="noopener nofollow" class="rounded-full bg-sunk px-3 py-1.5 text-xs font-semibold hover:bg-line">{{ s.label }}</a> }
@@ -295,10 +300,12 @@ const LANGUAGE_CODES: Record<string, string> = {
             }
 
             <div class="rounded-2xl bg-sunk p-5 text-sm">
-              <p class="font-semibold">Is this your business?</p>
-              <p class="mt-1 text-ink-3">Update photos, hours and details for free.</p>
-              <a [href]="businessUrl" class="mt-3 inline-block font-semibold text-brand hover:underline">Manage your listing →</a>
-              <hr class="my-4 border-line" />
+              @if (b.claimable !== false) {
+                <p class="font-semibold">Is this your business?</p>
+                <p class="mt-1 text-ink-3">Add your own photos, hours and details for free.</p>
+                <a [href]="claimUrl()" class="apneyy-btn-primary mt-3 w-full"><app-icon name="camera" /> Add your photos</a>
+                <hr class="my-4 border-line" />
+              }
               <button type="button" class="font-semibold text-ink-2 hover:text-brand" (click)="reporting.set(true)"><span class="inline-flex items-center gap-2"><app-icon name="flag" /> Report a problem</span></button>
             </div>
           </aside>
@@ -318,8 +325,8 @@ const LANGUAGE_CODES: Record<string, string> = {
 
       <!-- Mobile action bar -->
       <div class="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 p-3 backdrop-blur md:hidden">
-        @if (b.phone) { <a [href]="'tel:' + b.phone" class="apneyy-btn-primary flex-1"><app-icon name="phone" /> Call</a> }
-        <a [href]="directionsUrl()" target="_blank" rel="noopener" class="apneyy-btn-outline flex-1"><app-icon name="navigation" /> Directions</a>
+        @if (b.phone) { <a [href]="'tel:' + b.phone" (click)="leads.count(b.id, 'call')" class="apneyy-btn-primary flex-1"><app-icon name="phone" /> Call</a> }
+        <a [href]="directionsUrl()" (click)="leads.count(b.id, 'directions')" target="_blank" rel="noopener" class="apneyy-btn-outline flex-1"><app-icon name="navigation" /> Directions</a>
         <app-save-button [businessId]="b.id" [name]="b.name" />
       </div>
       <div class="h-16 md:hidden" aria-hidden="true"></div>
@@ -342,10 +349,11 @@ export class BusinessComponent {
   private readonly seo = inject(SeoService);
   private readonly recent = inject(RecentService);
   private readonly toast = inject(ToastService);
+  readonly leads = inject(LeadsService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly features = inject(FeaturesService).flags;
-  readonly businessUrl = environment.businessPortalUrl;
+  readonly claimUrl = computed(() => `${environment.businessPortalUrl}claim/${encodeURIComponent(this.b()?.id ?? '')}`);
 
   readonly srcset = photoSrcset;
   readonly lightbox = signal<number | null>(null);
@@ -498,8 +506,10 @@ export class BusinessComponent {
     const where = `${b.address.city}, ${b.address.state}`;
     this.seo.set({
       title: `${b.name} · ${cat} in ${where}`,
-      description: b.description ? `${b.name} in ${where}. ${b.description}` : `${b.name} is a ${cat.toLowerCase()} in ${where}. Hours, phone, directions and reviews on Apneyy.`,
+      description: b.description ? `${b.name} in ${where}. ${b.description}` : `${b.name} is ${withArticle(cat)} in ${where}. ${b.phone ? 'Phone, directions' : 'Directions'} and reviews on Apneyy.`,
       path: `/business/${b.slug}`,
+      // Same rule as in scripts/build-data.mjs, which doesn't prerender these.
+      noindex: !b.phone && !b.address.line1 && !b.hideAddress,
       image: b.photos[0],
       type: 'business.business',
       jsonLd: [this.schema(b), this.seo.breadcrumbs([

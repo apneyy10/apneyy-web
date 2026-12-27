@@ -13,6 +13,9 @@ export interface CategoryGroup {
   categories: CategoryOption[];
 }
 
+/** Order for places that show every kind of business side by side, so no single kind leads. */
+const MIXED_ORDER: readonly CategoryGroupId[] = ['beauty', 'shopping', 'food', 'services', 'community', 'events'];
+
 const GROUP_IDS = CATEGORY_GROUPS.map(g => g.id) as string[];
 
 /**
@@ -49,6 +52,24 @@ export class CategoryService {
   readonly groups = computed<CategoryGroup[]>(() =>
     CATEGORY_GROUPS.map(g => ({ ...g, categories: this.all().filter(c => c.group === g.id) }))
   );
+
+  readonly mixedGroups = computed<CategoryGroup[]>(() =>
+    [...this.groups()].sort((a, b) => MIXED_ORDER.indexOf(a.id) - MIXED_ORDER.indexOf(b.id))
+  );
+
+  /**
+   * All categories, taking one from each group in turn (biggest first within a group), so the
+   * largest group doesn't fill the front. The catch-all and categories without listings come last.
+   */
+  mixed(counts: Record<string, number>): CategoryOption[] {
+    const last = (c: CategoryOption) => (counts[c.id] ? (c.id === 'other_service' ? 1 : 0) : 2);
+    const lists = this.mixedGroups().map(g =>
+      [...g.categories].sort((a, b) => last(a) - last(b) || (counts[b.id] || 0) - (counts[a.id] || 0))
+    );
+    const turns = Math.max(0, ...lists.map(l => l.length));
+    const out = Array.from({ length: turns }, (_, i) => lists.flatMap(l => l[i] ?? [])).flat();
+    return out.sort((a, b) => last(a) - last(b));
+  }
 
   load(): Promise<void> {
     return firstValueFrom(this.http.get<{ items: CatalogItem[] | null }>('/data/catalog.json'))

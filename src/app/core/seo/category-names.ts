@@ -1,9 +1,9 @@
 /**
- * Plural, search-style names for category pages ("Restaurants in Edison, NJ").
+ * Plural, search-style names for category pages ("Indian / Desi Restaurants in Edison, NJ").
  * Categories added later in the admin catalog fall back to their own label.
  */
 const PLURALS: Record<string, string> = {
-  restaurant: 'Restaurants',
+  restaurant: 'Indian / Desi Restaurants',
   quick_service: 'Takeout & quick service',
   sweets_mithai: 'Sweet shops & snacks',
   bakery_cafe: 'Bakeries & chai cafés',
@@ -30,6 +30,7 @@ const PLURALS: Record<string, string> = {
   travel_agent: 'Travel agents',
   courier_delivery: 'Courier & parcel services',
   money_transfer: 'Money transfer & forex',
+  insurance: 'Insurance agents',
   laundry: 'Laundry & dry cleaners',
   auto_truck: 'Auto & truck repair shops',
   fitness_yoga: 'Yoga & fitness studios',
@@ -51,4 +52,14 @@ export function categoryPlural(id: string, label: string): string {
  */
 export function cityCategoryIndexable(count: number, cityCategoryCount: number): boolean {
   return count >= 2 && cityCategoryCount >= 2;
+}
+
+/** A category name inside a sentence: lowercase, but "Indian" and "Desi" keep their capital. */
+export function inSentence(name: string): string {
+  return name.toLowerCase().replace(/\b(indian|desi)\b/g, w => w[0].toUpperCase() + w.slice(1));
+}
+
+/** The same with "a" or "an" in front. */
+export function withArticle(name: string): string {
+  return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${inSentence(name)}`;
 }

@@ -97,7 +97,7 @@ interface Suggestion {
 })
 export class SearchBoxComponent {
   readonly size = input<'lg' | 'sm'>('lg');
-  readonly placeholder = input('Biryani, mehndi, gurdwara, grocery…');
+  readonly placeholder = input('Salon, jeweler, temple, biryani…');
   readonly initialQ = input('');
   readonly initialWhere = input('');
 
@@ -142,13 +142,18 @@ export class SearchBoxComponent {
     }
     const q = fold(this.q()).trim();
     if (!q) {
+      // One of each kind of business.
       return this.cats
-        .all()
-        .slice(0, 6)
+        .mixedGroups()
+        .flatMap(g => g.categories.slice(0, 1))
         .map(c => ({ kind: 'category' as const, label: c.label, sub: 'Category', icon: c.icon || 'store', image: this.cats.image(c.id), run: () => this.goCategory(c.id) }));
     }
+    const words = q.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => (w.length > 3 ? w.replace(/s$/, '') : w));
     for (const c of this.cats.all()) {
-      if (fold(c.label).includes(q) || c.suggestedTags.some(t => fold(t).includes(q))) {
+      const label = fold(c.label);
+      // "indian restaurants" also finds "Indian / Desi Restaurant".
+      const everyWord = words.length > 0 && words.every(w => label.split(/[^\p{L}\p{N}]+/u).some(l => l.startsWith(w)));
+      if (label.includes(q) || everyWord || c.suggestedTags.some(t => fold(t).includes(q))) {
         out.push({ kind: 'category', label: c.label, sub: 'Category', icon: c.icon || 'store', image: this.cats.image(c.id), run: () => this.goCategory(c.id) });
       }
       if (out.length >= 3) break;

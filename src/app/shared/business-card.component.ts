@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DirectoryEntry } from '../core/models/directory.model';
+import { LeadsService } from '../core/data/leads.service';
 import { CategoryService } from '../core/data/category.service';
 import { isOpenNow, statusLine } from '../core/util/hours.util';
 import { DIETARY, labelFor } from '../core/constants/listing-options.constant';
@@ -63,7 +64,7 @@ import { FeaturesService } from '../core/ui/features.service';
             @else if (open() === false && status()) { <span class="text-ink-4">·</span> {{ status() }} }
           </p>
           @if (e().phone) {
-            <a [href]="'tel:' + e().phone" class="relative z-[2] mt-0.5 inline-flex h-10 items-center gap-2 rounded-xl border border-brand bg-white px-6 text-sm font-semibold text-brand transition hover:bg-brand-light active:scale-[.98]" [attr.aria-label]="'Call ' + e().name"><app-icon name="phone" /> Call</a>
+            <a [href]="'tel:' + e().phone" (click)="leads.count(e().id, 'call')" class="relative z-[2] mt-0.5 inline-flex h-10 items-center gap-2 rounded-xl border border-brand bg-white px-6 text-sm font-semibold text-brand transition hover:bg-brand-light active:scale-[.98]" [attr.aria-label]="'Call ' + e().name"><app-icon name="phone" /> Call</a>
           }
         </div>
         @if (!compact() && e().summary) {
@@ -94,6 +95,7 @@ export class BusinessCardComponent {
   /** In a `.listings` grid, where the shopper can switch between list and tiles. */
   readonly switchable = input(false);
 
+  readonly leads = inject(LeadsService);
   private readonly cats = inject(CategoryService);
   private readonly views = inject(ListingViewService);
   /** The list's photo is small, so it doesn't need the big file. */

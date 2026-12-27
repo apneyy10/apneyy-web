@@ -7,7 +7,8 @@
  * until the end: with about 13,000 listings that ran out of memory on Amplify.
  * Here each page is written to disk as soon as it is ready, so memory stays
  * flat however many listings there are. The rendering itself is Angular's own
- * code, so the pages are the same as `ng build` would make.
+ * code, so the pages are the same as `ng build` would make,
+ * except that listing pages don't carry their CSS inline.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -72,7 +73,10 @@ async function work() {
     if (!batch.length) return parentPort.close();
     for (const route of batch) {
       const { content, errors } = await renderPage({
-        route, serverContext: 'ssg', document, inlineCriticalCss: true, outputFiles, loadBundle,
+        route, serverContext: 'ssg', document, outputFiles, loadBundle,
+        // Working out each page's own CSS takes longer than rendering it and adds 25 KB, too much for tens of
+        // thousands of listings. Their pages load the one stylesheet all pages share.
+        inlineCriticalCss: !route.startsWith('/business/'),
       });
       if (!content || errors?.length) throw new Error(`Could not prerender ${route}: ${errors?.join('; ') || 'empty page'}`);
       const dir = join(BROWSER, ...route.split('/').filter(Boolean));

@@ -62,7 +62,7 @@ export class CitiesComponent {
   constructor() {
     inject(SeoService).set({
       title: 'Cities',
-      description: `Find restaurants, shops and services by city across ${COVERAGE} on Apneyy.`,
+      description: `Find shops, services and restaurants by city across ${COVERAGE} on Apneyy.`,
       path: '/cities',
     });
   }
