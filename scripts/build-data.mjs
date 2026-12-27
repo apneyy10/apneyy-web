@@ -471,8 +471,12 @@ async function main() {
     seen.add(b.slug);
   }
 
-  // Listings that lack a phone or street come after the complete ones in every list.
-  businesses.sort((a, b) => gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+  // Best first, by the rank the API gives each listing (points for a complete listing, reviews and so on, plus what an
+  // admin added). It's used here only: nothing this build writes may hold it. Without one, listings that lack a phone
+  // or street come after the complete ones.
+  const ranks = new Map(raw.map(b => [b.id, num(b.rank) ?? 0]));
+  const rank = b => ranks.get(b.id) ?? 0;
+  businesses.sort((a, b) => rank(b) - rank(a) || gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name));
   const entries = businesses.map(toEntry);
 
   rmSync(OUT, { recursive: true, force: true });
@@ -512,7 +516,7 @@ async function main() {
     generatedAt,
     sample,
     total: entries.length,
-    newest: compactAll(newestMix(entries, categoryGroups(catalog))),
+    newest: compactAll(newestMix([...businesses].sort((a, b) => gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name)).map(toEntry), categoryGroups(catalog))),
     cities: cities.slice(0, 12).map(({ categories, ...c }) => c),
     cityCount: cities.length,
     categoryCounts,

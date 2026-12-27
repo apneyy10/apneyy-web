@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Subscription, from, map, mergeMap, switchMap, tap, toArray } from 'rxjs';
+import { Subscription, concat, from, map, mergeMap, of, switchMap, tap, toArray } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
+import { SearchService } from '../../core/data/search.service';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CategoryData, DirectoryEntry } from '../../core/models/directory.model';
@@ -12,6 +13,7 @@ import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
+import { MovedEntry, withMoved } from '../../core/util/entry.util';
 import { isOpenNow } from '../../core/util/hours.util';
 import { IconComponent } from '../../shared/icon.component';
 import { PhotoComponent } from '../../shared/photo.component';
@@ -105,6 +107,7 @@ export class CategoryComponent {
   readonly views = inject(ListingViewService);
   private readonly route = inject(ActivatedRoute);
   private readonly dataSvc = inject(DataService);
+  private readonly search = inject(SearchService);
   private readonly cats = inject(CategoryService);
   private readonly seo = inject(SeoService);
 
@@ -130,6 +133,15 @@ export class CategoryComponent {
   readonly fetching = signal(false);
   private fetchSub: Subscription | null = null;
 
+  /** Listings the support team moved since the page was built. */
+  private readonly moved = toSignal(
+    this.route.paramMap.pipe(
+      map(p => p.get('id') ?? ''),
+      switchMap(cat => concat(of<MovedEntry[]>([]), this.search.moved({ cat })))
+    ),
+    { initialValue: [] as MovedEntry[] }
+  );
+
   readonly coverage = COVERAGE;
   readonly label = computed(() => this.cats.label(this.id()));
   readonly sentenceLabel = computed(() => inSentence(this.label()));
@@ -139,7 +151,8 @@ export class CategoryComponent {
   readonly count = computed(() => this.data()?.total ?? this.data()?.entries.length ?? 0);
   private readonly morePages = computed(() => this.loadedPages() < (this.data()?.pages ?? 1));
   readonly list = computed(() => {
-    let l = [...(this.data()?.entries ?? []), ...this.extra()];
+    const built = [...(this.data()?.entries ?? []), ...this.extra()];
+    let l = withMoved(built, this.moved(), built.length >= this.count());
     if (this.openNow()) l = l.filter(e => isOpenNow(e.hours, e.timezone) === true);
     return l;
   });

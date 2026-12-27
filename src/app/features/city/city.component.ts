@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { distinctUntilChanged, map, switchMap } from 'rxjs';
+import { concat, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
+import { SearchService } from '../../core/data/search.service';
+import { MovedEntry, withMoved } from '../../core/util/entry.util';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
@@ -80,6 +82,7 @@ export class CityComponent {
   readonly views = inject(ListingViewService);
   private readonly route = inject(ActivatedRoute);
   private readonly dataSvc = inject(DataService);
+  private readonly search = inject(SearchService);
   private readonly catSvc = inject(CategoryService);
   private readonly seo = inject(SeoService);
 
@@ -108,7 +111,21 @@ export class CityComponent {
     const where = this.title() + ', ' + (this.data()?.state ?? '');
     return this.cat() ? { where, cat: this.cat() } : { where };
   });
-  readonly list = computed(() => (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat())));
+  /** Listings the support team moved since the page was built. */
+  private readonly moved = toSignal(
+    this.route.paramMap.pipe(
+      switchMap(p => concat(of<MovedEntry[]>([]), this.search.moved({
+        state: p.get('state') ?? '',
+        city: (p.get('city') ?? '').replace(/-/g, ' '),
+        cat: p.get('category') ?? '',
+      })))
+    ),
+    { initialValue: [] as MovedEntry[] }
+  );
+  readonly list = computed(() => {
+    const built = (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat()));
+    return withMoved(built, this.moved(), true);
+  });
 
   private prettyCity(): string {
     return (this.params().get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());

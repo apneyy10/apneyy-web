@@ -1,7 +1,8 @@
-import { Injectable, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
 import { ApiError, ApiService } from '../api/api.service';
 import { DirectoryEntry } from '../models/directory.model';
-import { expandEntries } from '../util/entry.util';
+import { MovedEntry, expandEntries, expandEntry } from '../util/entry.util';
 import { SearchFilters, toParams } from '../util/search.util';
 
 /** Set when nothing in the typed place matched, so these are the closest listings instead. */
@@ -42,6 +43,7 @@ const RETRY_AFTER_MS = [400, 1200];
 @Injectable({ providedIn: 'root' })
 export class SearchService {
   private readonly api = inject(ApiService);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   async search(f: SearchFilters, origin: { lat: number; lng: number } | null, page: number, limit: number): Promise<SearchPage> {
     const r = await this.get<Omit<SearchPage, 'entries' | 'miles'> & { items: (Partial<DirectoryEntry> & { miles?: number })[] }>('/public/search', {
@@ -59,6 +61,20 @@ export class SearchService {
   /** Businesses whose name has the typed words. */
   async suggest(q: string): Promise<NameSuggestion[]> {
     return (await this.get<{ items: NameSuggestion[] }>('/public/suggest', { q })).items;
+  }
+
+  /**
+   * The listings the support team moved in a category and/or city, each with its place in the full list (0 is the top).
+   * Those pages are built in advance; see withMoved() in entry.util.ts. Without an answer they keep their built order.
+   */
+  async moved(where: { cat?: string; state?: string; city?: string }): Promise<MovedEntry[]> {
+    if (!this.browser) return [];
+    try {
+      const { items } = await this.get<{ items: (Partial<DirectoryEntry> & { position: number })[] }>('/public/positions', where);
+      return items.map(i => ({ entry: expandEntry(i), position: i.position }));
+    } catch {
+      return [];
+    }
   }
 
   /** Cards for known listings. Ones that are no longer live are missing from the answer. */
