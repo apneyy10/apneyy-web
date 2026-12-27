@@ -8,6 +8,7 @@ import { Observable, catchError, from, map, of, switchMap, tap } from 'rxjs';
 import { LeadsService } from '../../core/data/leads.service';
 import { DataService } from '../../core/data/data.service';
 import { CategoryService } from '../../core/data/category.service';
+import { withArticle } from '../../core/seo/category-names';
 import { SeoService } from '../../core/seo/seo.service';
 import { RecentService } from '../../core/member/recent.service';
 import { ToastService } from '../../core/ui/toast.service';
@@ -505,7 +506,7 @@ export class BusinessComponent {
     const where = `${b.address.city}, ${b.address.state}`;
     this.seo.set({
       title: `${b.name} · ${cat} in ${where}`,
-      description: b.description ? `${b.name} in ${where}. ${b.description}` : `${b.name} is a ${cat.toLowerCase()} in ${where}. ${b.phone ? 'Phone, directions' : 'Directions'} and reviews on Apneyy.`,
+      description: b.description ? `${b.name} in ${where}. ${b.description}` : `${b.name} is ${withArticle(cat)} in ${where}. ${b.phone ? 'Phone, directions' : 'Directions'} and reviews on Apneyy.`,
       path: `/business/${b.slug}`,
       // Same rule as in scripts/build-data.mjs, which doesn't prerender these.
       noindex: !b.phone && !b.address.line1 && !b.hideAddress,

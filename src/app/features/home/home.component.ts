@@ -332,7 +332,7 @@ export class HomeComponent implements OnDestroy {
       { label: 'Groceries', cat: 'grocery_store' },
       { label: 'Jewelry', cat: 'jewelry_store' },
       { label: 'Auto repair', cat: 'auto_truck' },
-      { label: 'Restaurants', cat: 'restaurant' },
+      { label: 'Indian / Desi Restaurants', cat: 'restaurant' },
       { label: 'Temples', cat: 'temple' },
       { label: 'Clothing', cat: 'clothing_store' },
     ]

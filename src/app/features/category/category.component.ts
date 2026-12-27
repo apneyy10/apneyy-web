@@ -15,7 +15,7 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { isOpenNow } from '../../core/util/hours.util';
 import { IconComponent } from '../../shared/icon.component';
 import { PhotoComponent } from '../../shared/photo.component';
-import { categoryPlural } from '../../core/seo/category-names';
+import { categoryPlural, inSentence } from '../../core/seo/category-names';
 import { COVERAGE } from '../../core/seo/coverage';
 import { FeaturesService } from '../../core/ui/features.service';
 import { NotFoundComponent } from '../pages/not-found.component';
@@ -85,7 +85,7 @@ const PAGE = 24;
         <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-16 text-center">
           <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-light text-3xl text-brand"><app-icon [name]="icon()" /></span>
           <h2 class="mt-3 font-display text-2xl font-bold">{{ openNow() ? 'Nothing open right now' : 'Coming soon' }}</h2>
-          <p class="mx-auto mt-2 max-w-md text-ink-3">{{ openNow() ? 'Try again later, or turn off “Open now”.' : 'We’re adding ' + label().toLowerCase() + ' every week. Know a great one? Tell them to list on Apneyy for free.' }}</p>
+          <p class="mx-auto mt-2 max-w-md text-ink-3">{{ openNow() ? 'Try again later, or turn off “Open now”.' : 'We’re adding ' + sentenceLabel() + ' every week. Know a great one? Tell them to list on Apneyy for free.' }}</p>
           <a routerLink="/categories" class="apneyy-btn-outline mt-6">Browse other categories</a>
         </div>
       }
@@ -124,6 +124,7 @@ export class CategoryComponent {
 
   readonly coverage = COVERAGE;
   readonly label = computed(() => this.cats.label(this.id()));
+  readonly sentenceLabel = computed(() => inSentence(this.label()));
   readonly plural = computed(() => categoryPlural(this.id(), this.label()));
   readonly icon = computed(() => this.cats.icon(this.id()));
   readonly image = computed(() => this.cats.image(this.id()));
@@ -182,7 +183,7 @@ export class CategoryComponent {
     const top = (d?.cities ?? []).slice(0, 3).map(c => c.city).join(', ');
     this.seo.set({
       title: `${plural} near you`,
-      description: `Find ${n ? n.toLocaleString('en-US') + ' ' : ''}${plural.toLowerCase()} across ${COVERAGE}${top ? ', including in ' + top : ''}. Hours, phone numbers, directions and reviews on Apneyy.`,
+      description: `Find ${n ? n.toLocaleString('en-US') + ' ' : ''}${inSentence(plural)} across ${COVERAGE}${top ? ', including in ' + top : ''}. Hours, phone numbers, directions and reviews on Apneyy.`,
       path: `/category/${id}`,
       noindex: !!d && n === 0,
       jsonLd: [
