@@ -32,7 +32,7 @@ import { AskBoxComponent } from '../business/ask-box.component';
     <section class="relative overflow-hidden bg-ink text-white">
       <div class="bg-motif absolute inset-0 opacity-20"></div>
       <div class="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand/50 blur-3xl"></div>
-      <div class="apneyy-container relative py-14">
+      <div class="apneyy-container relative py-8 sm:py-14">
         <nav class="text-xs text-white/60" aria-label="Breadcrumb">
           <a routerLink="/" class="hover:text-white">Home</a> / <a routerLink="/cities" class="hover:text-white">Cities</a> /
           @if (cat()) {
