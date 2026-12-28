@@ -15,6 +15,7 @@ import { categoryPlural, cityCategoryIndexable, inSentence } from '../../core/se
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
+import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
 import { PagerComponent } from '../../shared/pager.component';
@@ -22,7 +23,7 @@ import { PagerComponent } from '../../shared/pager.component';
 @Component({
   selector: 'app-city',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PagerComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PagerComponent, CardSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden bg-ink text-white">
@@ -38,11 +39,9 @@ import { PagerComponent } from '../../shared/pager.component';
           }
         </nav>
         <h1 class="mt-3 animate-fade-up font-display text-4xl font-bold tracking-tight sm:text-5xl">{{ cat() ? catPlural() : 'Businesses' }} in {{ title() }}</h1>
-        <p class="mt-3 text-white/75">
-          @if (cat()) {
-            {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}
-          } @else {
-            {{ data()?.entries?.length ?? 0 }} {{ data()?.entries?.length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}: shopping, services, food and community.
+        <p class="mt-3 min-h-6 text-white/75">
+          @if (data() !== undefined) {
+            {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}{{ cat() ? '' : ': shopping, services, food and community.' }}
           }
         </p>
       </div>
@@ -64,7 +63,11 @@ import { PagerComponent } from '../../shared/pager.component';
         @for (e of rows(); track e.id; let i = $index) {
           <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
         } @empty {
-          <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
+          @if (data() !== undefined) {
+            <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
+          } @else if (hydrated()) {
+            @for (i of skeletons; track i) { <app-card-skeleton /> }
+          }
         }
       </div>
       <app-pager [page]="page()" [pages]="pages()" for="listings" [params]="{}" />
@@ -84,13 +87,13 @@ export class CityComponent {
 
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   readonly cat = computed(() => this.params().get('category') ?? '');
-  readonly data = toSignal<CityData | null>(
+  /** Undefined while it loads. A prerendered page keeps its list on screen until then. */
+  readonly data = toSignal<CityData | null | undefined>(
     this.route.paramMap.pipe(
       map(p => ({ state: p.get('state') ?? '', city: p.get('city') ?? '' })),
       distinctUntilChanged((a, b) => a.state === b.state && a.city === b.city),
-      switchMap(p => this.dataSvc.city(p.state, p.city))
-    ),
-    { initialValue: null }
+      switchMap(p => concat(of(undefined), this.dataSvc.city(p.state, p.city)))
+    )
   );
   readonly title = computed(() => this.data()?.city ?? this.prettyCity());
   readonly fullState = computed(() => stateName(this.data()?.state ?? this.params().get('state') ?? ''));
@@ -120,7 +123,8 @@ export class CityComponent {
     const built = (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat()));
     return withMoved(built, this.hydrated() ? this.moved() : [], true);
   });
-  private readonly hydrated = hydrated(() => !!this.data());
+  readonly hydrated = hydrated(() => !!this.data());
+  readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, i) => i);
   private readonly asked = askedPage(this.hydrated);
   readonly pages = computed(() => pageCount(this.list().length));
   readonly page = computed(() => Math.min(this.asked(), this.pages()));
@@ -138,7 +142,7 @@ export class CityComponent {
     });
   }
 
-  private setSeo(d: CityData | null, cat: string): void {
+  private setSeo(d: CityData | null | undefined, cat: string): void {
     const city = d?.city ?? this.prettyCity();
     const state = d?.state ?? (this.params().get('state') ?? '').toUpperCase();
     const base = this.cityLink();

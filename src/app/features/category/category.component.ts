@@ -43,7 +43,9 @@ import { NotFoundComponent } from '../pages/not-found.component';
           <span class="grid h-16 w-16 shrink-0 animate-scale-in place-items-center rounded-2xl bg-white text-3xl text-brand shadow-card"><app-icon [name]="icon()" /></span>
           <div>
             <h1 class="animate-fade-up font-display text-3xl font-bold tracking-tight sm:text-4xl">{{ plural() }} in {{ coverage }}</h1>
-            <p class="mt-1 text-ink-2">{{ count().toLocaleString('en-US') }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy</p>
+            <p class="mt-1 min-h-6 text-ink-2">
+              @if (data() !== undefined) { {{ count().toLocaleString('en-US') }} {{ count() === 1 ? 'place' : 'places' }} on Apneyy }
+            </p>
           </div>
         </div>
         @if (data()?.cities?.length) {
@@ -68,7 +70,7 @@ import { NotFoundComponent } from '../pages/not-found.component';
           <app-view-toggle />
         </div>
       </div>
-      @if (rows().length || !ready()) {
+      @if (rows().length || (hydrated() && !ready())) {
         @if (failed()) {
           <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-12 text-center">
             <p class="text-ink-3">We couldn’t load this page. Check your connection and try again.</p>
@@ -93,7 +95,7 @@ import { NotFoundComponent } from '../pages/not-found.component';
             </div>
           </div>
         }
-      } @else {
+      } @else if (data() !== undefined) {
         <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-16 text-center">
           <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-light text-3xl text-brand"><app-icon [name]="icon()" /></span>
           <h2 class="mt-3 font-display text-2xl font-bold">{{ openNow() ? 'Nothing open right now' : 'Coming soon' }}</h2>
@@ -115,21 +117,20 @@ export class CategoryComponent {
   private readonly seo = inject(SeoService);
 
   readonly id = toSignal(this.route.paramMap.pipe(map(p => p.get('id') ?? '')), { initialValue: '' });
-  readonly data = toSignal<CategoryData | null>(
+  /** Undefined while it loads. A prerendered page keeps its list on screen until then. */
+  readonly data = toSignal<CategoryData | null | undefined>(
     this.route.paramMap.pipe(
       map(p => p.get('id') ?? ''),
       tap(id => this.setSeo(id)),
-      switchMap(id => this.dataSvc.category(id)),
-      tap(d => this.setSeo(this.id(), d))
-    ),
-    { initialValue: null }
+      switchMap(id => concat(of(undefined), this.dataSvc.category(id).pipe(tap(d => this.setSeo(id, d)))))
+    )
   );
   /** A mistyped or removed link: not a category we know, and nothing is listed in it. */
   readonly unknown = computed(() => !!this.id() && !this.data() && !this.cats.get(this.id()));
   readonly hasHours = inject(FeaturesService).hasHours;
   readonly openNow = signal(false);
   readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, i) => i);
-  private readonly hydrated = hydrated(() => !!this.data());
+  readonly hydrated = hydrated(() => !!this.data());
   private readonly asked = askedPage(this.hydrated);
 
   /** Chunks loaded after the first (big categories are split; see build-data.mjs). */
@@ -169,7 +170,7 @@ export class CategoryComponent {
   readonly pages = computed(() => pageCount(this.allLoaded() || this.openNow() ? this.shown().length : this.max()));
   readonly page = computed(() => Math.min(this.asked(), this.pages()));
   /** "Open now" can hide most listings, so its pages are known only once everything is loaded. */
-  readonly ready = computed(() => this.allLoaded() || (!this.openNow() && this.list().length >= this.page() * PAGE_SIZE));
+  readonly ready = computed(() => this.data() !== undefined && (this.allLoaded() || (!this.openNow() && this.list().length >= this.page() * PAGE_SIZE)));
   readonly rows = computed(() => (this.ready() ? pageOf(this.shown(), this.page()) : []));
 
   constructor() {
@@ -184,8 +185,9 @@ export class CategoryComponent {
     // A page further down needs every chunk before it too, because a moved listing shifts the ones after it.
     effect(() => {
       const next = this.loaded() + 1;
-      if (this.ready() || this.failed()) return;
-      const enough = Math.ceil((this.page() * PAGE_SIZE) / this.data()!.entries.length);
+      const first = this.data()?.entries.length;
+      if (!first || this.ready() || this.failed()) return;
+      const enough = Math.ceil((this.page() * PAGE_SIZE) / first);
       const upTo = this.openNow() ? this.chunks() : Math.min(this.chunks(), Math.max(enough, next));
       untracked(() => this.load(next, upTo));
     });
