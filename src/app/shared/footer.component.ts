@@ -20,9 +20,10 @@ import { COVERAGE } from '../core/seo/coverage';
         <div>
           <app-logo [inverse]="true" />
           <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/70">Apneyy means “our own”. Find shops, services, restaurants and community spaces across {{ coverage }}, all in one place.</p>
-          <a [href]="businessUrl" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">
-            Own a business? List it free →
-          </a>
+          <div class="mt-5 flex flex-wrap gap-2.5">
+            <a [href]="businessUrl + 'find'" class="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">Claim your business →</a>
+            <a [href]="businessUrl" class="rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">List your business free →</a>
+          </div>
         </div>
         <div>
           <h2 class="text-sm font-bold uppercase tracking-[.14em] text-saffron">Explore</h2>

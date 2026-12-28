@@ -110,5 +110,8 @@ and writes each to disk at once, because `ng build` keeps every page in memory a
   `NODE_USE_ENV_PROXY=1`). Small icons are a Lucide subset in `shared/icons.ts`
   (`<app-icon name="phone" />`); category icons are Lucide names, and old emoji values in the
   admin catalog are ignored.
+- Owners: "Claim your business" on a listing opens `claim/<id>` on the business site. In the header, phone menu and footer it opens
+  `find` there, where they look their business up first. A listing with an owner, or a place nobody owns, has no claim link
+  (`claimable: false`).
 - A business without photos shows a photo for its category (`<category>`, `<category>-2`, ... in `images.json`) labelled "Sample photo", so it never looks
   like a picture of the place itself.

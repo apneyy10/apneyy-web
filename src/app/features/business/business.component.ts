@@ -102,9 +102,9 @@ const LANGUAGE_CODES: Record<string, string> = {
             <div class="overflow-hidden rounded-3xl" style="view-transition-name: business-hero">
               <app-cover class="aspect-[16/9] max-h-[26rem] w-full md:aspect-[21/8]" [src]="b.photos[0] || ''" [alt]="b.name" [category]="b.category" [seed]="b.id" [eager]="true" iconSize="6rem" sizes="(min-width: 1280px) 1216px, 100vw" />
             </div>
-            @if (!b.photos.length && b.claimable !== false) {
-              <p class="mt-3 text-sm text-ink-3">Is this your business? <a [href]="claimUrl()" class="font-semibold text-brand hover:underline">Add your photos</a></p>
-            }
+          }
+          @if (b.claimable !== false) {
+            <a [href]="claimUrl()" class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"><app-icon name="badge-check" /> Claim your business</a>
           }
         </div>
 
@@ -305,8 +305,8 @@ const LANGUAGE_CODES: Record<string, string> = {
             <div class="rounded-2xl bg-sunk p-5 text-sm">
               @if (b.claimable !== false) {
                 <p class="font-semibold">Is this your business?</p>
-                <p class="mt-1 text-ink-3">Add your own photos, hours and details for free.</p>
-                <a [href]="claimUrl()" class="apneyy-btn-primary mt-3 w-full"><app-icon name="camera" /> Add your photos</a>
+                <p class="mt-1 text-ink-3">Claim it for free to add your own photos, hours and details.</p>
+                <a [href]="claimUrl()" class="apneyy-btn-primary mt-3 w-full"><app-icon name="badge-check" /> Claim your business</a>
                 <hr class="my-4 border-line" />
               }
               <button type="button" class="font-semibold text-ink-2 hover:text-brand" (click)="reporting.set(true)"><span class="inline-flex items-center gap-2"><app-icon name="flag" /> Report a problem</span></button>

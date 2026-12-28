@@ -21,7 +21,7 @@ export interface Need {
 
 /** The API keeps what was picked as text, so these two lists can change without an API update. */
 export const INSURANCE_TYPES = ['Auto', 'Home', 'Renters', 'Life', 'Health', 'Business', 'Commercial truck', 'Travel or visitor', 'Other'];
-const COVERAGE = ['$100,000', '$250,000', '$500,000', '$1 million', '$2 million or more', 'Not sure yet'];
+const COVERAGE = ['$500K', '$750K', '$1M'];
 
 const PHONE_HELP = 'Enter a 10-digit phone number, or one that starts with + and the country code.';
 
@@ -117,13 +117,15 @@ function looksLikePhone(raw: string): boolean {
                 @if (errors().types; as e) { <p class="apneyy-error">{{ e }}</p> }
               </fieldset>
               @if (life()) {
-                <label class="block"><span class="apneyy-label">Coverage required for life insurance</span>
-                  <select class="apneyy-select" name="coverage" [(ngModel)]="coverage" [attr.aria-invalid]="errors().coverage ? true : null">
-                    <option value="">Choose an amount</option>
-                    @for (c of amounts; track c) { <option [value]="c">{{ c }}</option> }
-                  </select>
-                  @if (errors().coverage; as e) { <span class="apneyy-error block">{{ e }}</span> }
-                </label>
+                <fieldset>
+                  <legend class="apneyy-label">Coverage required for life insurance</legend>
+                  <div class="flex flex-wrap gap-2" [attr.data-invalid]="errors().coverage ? '' : null">
+                    @for (c of amounts; track c) {
+                      <button type="button" class="apneyy-chip" [attr.aria-pressed]="coverage() === c" (click)="coverage.set(c)">{{ c }}</button>
+                    }
+                  </div>
+                  @if (errors().coverage; as e) { <p class="apneyy-error">{{ e }}</p> }
+                </fieldset>
               }
             } @else {
               <label class="block"><span class="apneyy-label">Message</span>
@@ -222,7 +224,7 @@ export class EnquiryDialogComponent implements OnInit {
   /** A tap beside the form closes it only while nothing would be lost. */
   outside(e: Event): void {
     const { types, message } = this.need();
-    const filledIn = this.phone() || this.age() || this.types() !== types || this.message() !== message;
+    const filledIn = this.phone() || this.age() || this.coverage() || this.types() !== types || this.message() !== message;
     if (e.target === this.box().nativeElement && (this.done() || !filledIn)) this.close();
   }
 

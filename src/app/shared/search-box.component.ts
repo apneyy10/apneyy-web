@@ -36,7 +36,7 @@ interface Suggestion {
   template: `
     <form (submit)="submit($event)" role="search" class="relative flex flex-col gap-2 rounded-[1.4rem] bg-white p-2 shadow-lift ring-1 ring-line sm:flex-row sm:items-center sm:gap-0"
       [class.!rounded-2xl]="size() === 'sm'" [class.!p-1.5]="size() === 'sm'" [class.!shadow-none]="size() === 'sm'">
-      <label class="flex flex-1 items-center gap-2.5 px-3" [class.py-2]="size() === 'lg'">
+      <label class="flex flex-1 items-center gap-2.5 px-3" [class.py-2]="size() === 'lg'" [class.!px-2]="size() === 'sm'">
         <svg class="h-5 w-5 shrink-0 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" /></svg>
         <span class="sr-only">What are you looking for?</span>
         <input
@@ -55,8 +55,9 @@ interface Suggestion {
           [class.text-base]="size() === 'lg'"
         />
       </label>
-      <div class="hidden h-8 w-px bg-line sm:block" aria-hidden="true"></div>
-      <label class="flex items-center gap-2.5 border-t border-line px-3 sm:w-56 sm:border-0" [class.py-2]="size() === 'lg'">
+      <!-- Below 1280 px the header has no room for the second field. -->
+      <div class="hidden h-8 w-px bg-line sm:block" [class.lg:max-xl:hidden]="size() === 'sm'" aria-hidden="true"></div>
+      <label class="flex items-center gap-2.5 border-t border-line px-3 sm:w-56 sm:border-0" [class.py-2]="size() === 'lg'" [class.!px-2]="size() === 'sm'" [class.sm:!w-52]="size() === 'sm'" [class.lg:max-xl:hidden]="size() === 'sm'">
         <svg class="h-5 w-5 shrink-0 text-saffron-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" /></svg>
         <span class="sr-only">Where?</span>
         <input [ngModel]="where()" (ngModelChange)="where.set($event)" name="where" (focus)="focus('where')" (input)="open.set(true); active.set(-1)" (keydown)="key($event)" placeholder="City, state or ZIP" autocomplete="off"
