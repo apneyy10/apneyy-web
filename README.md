@@ -15,6 +15,10 @@ business portal `apneyy-crm` and the admin portal `apneyy-admin` use too.
 - **Every listing is a real page.** Each business, category and city is prerendered to HTML with
   title, description, canonical, Open Graph and JSON-LD (`LocalBusiness`, `BreadcrumbList`,
   `ItemList`, `FAQPage`, `WebSite` search box). `sitemap.xml` and `robots.txt` are generated too.
+- **City category pages** ("Grocery stores in Edison, NJ") take their title, description, questions and answers, and links to nearby
+  cities from their own listings (`core/seo/city-category.ts`, `nearbyCities()` in the build). There are thousands of them, so none may
+  promise something its listings don't have. Languages show only where a business told us about them, and are in the title only when at
+  least one listing in five speaks them. The advice for each category is in `core/seo/category-advice.ts`.
 - **The API is used for the rest**: sign-in, saved places, reviews, reports, events, and a listing
   approved after the last build. `core/api/api.service.ts` makes every request and keeps the
   shopper signed in; the same file is used on all three sites.

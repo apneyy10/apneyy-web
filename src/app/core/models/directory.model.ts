@@ -155,11 +155,18 @@ export interface CategoryData {
   sample: boolean;
 }
 
+/** Another city, with how many listings of a category it has and how far away it is. */
+export interface NearbyCity extends CitySummary {
+  miles: number;
+}
+
 export interface CityData {
   city: string;
   state: string;
   key: string;
   categoryCounts: Record<string, number>;
+  /** Per category, the closest cities that have a page for it too. Older files lack it. */
+  near?: Record<string, NearbyCity[]>;
   entries: DirectoryEntry[];
   sample: boolean;
 }

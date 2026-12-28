@@ -2,6 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { SITE } from '../../../environments/site.generated';
+import { countryOf } from '../constants/geography.constant';
+import { SCHEMA_TYPES } from '../constants/listing-options.constant';
+import { DirectoryEntry } from '../models/directory.model';
 import { HAS_CANADA } from './coverage';
 
 export interface PageMeta {
@@ -50,6 +53,14 @@ export class SeoService {
     this.jsonLd(p.jsonLd);
   }
 
+  /**
+   * The page's head already has the tags of this path, as a prerendered page does. While that page's data loads, or
+   * when it can't be loaded, they are better than anything we could set without it.
+   */
+  has(path: string): boolean {
+    return this.doc.head.querySelector('link[rel="canonical"]')?.getAttribute('href') === this.pageUrl(path);
+  }
+
   /** Absolute URL of a file (image, ics). */
   absolute(path: string): string {
     return this.siteUrl + path;
@@ -70,6 +81,34 @@ export class SeoService {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: this.pageUrl(it.path) })),
+    };
+  }
+
+  /** The listings a page shows, with what their cards say about them. */
+  listings(name: string, entries: DirectoryEntry[]): object {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name,
+      itemListElement: entries.map((e, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        item: {
+          '@type': SCHEMA_TYPES[e.category] ?? 'LocalBusiness',
+          '@id': this.pageUrl(`/business/${e.slug}`),
+          name: e.name,
+          url: this.pageUrl(`/business/${e.slug}`),
+          telephone: e.phone || undefined,
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: e.street || undefined,
+            addressLocality: e.city,
+            addressRegion: e.state,
+            postalCode: e.postalCode || undefined,
+            addressCountry: countryOf(e.state),
+          },
+        },
+      })),
     };
   }
 

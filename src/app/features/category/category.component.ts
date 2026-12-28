@@ -223,18 +223,13 @@ export class CategoryComponent {
     const top = (d?.cities ?? []).slice(0, 3).map(c => c.city).join(', ');
     this.seo.set({
       title: `${plural} near you`,
-      description: `Find ${n ? n.toLocaleString('en-US') + ' ' : ''}${inSentence(plural)} across ${COVERAGE}${top ? ', including in ' + top : ''}. Hours, phone numbers, directions and reviews on Apneyy.`,
+      description: `Find ${n ? n.toLocaleString('en-US') + ' ' : ''}${inSentence(plural)} across ${COVERAGE}${top ? ', including in ' + top : ''}. Addresses, phone numbers and directions on Apneyy.`,
       path: `/category/${id}`,
       noindex: !!d && n === 0,
       jsonLd: [
         this.seo.breadcrumbs([{ name: 'Home', path: '/' }, { name: 'Categories', path: '/categories' }, { name: label, path: `/category/${id}` }]),
         ...(d?.entries.length
-          ? [{
-              '@context': 'https://schema.org',
-              '@type': 'ItemList',
-              name: plural,
-              itemListElement: d.entries.slice(0, PAGE_SIZE).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
-            }]
+          ? [this.seo.listings(plural, d.entries.slice(0, PAGE_SIZE))]
           : []),
       ],
     });

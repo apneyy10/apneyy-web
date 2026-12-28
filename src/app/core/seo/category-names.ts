@@ -1,11 +1,12 @@
 /**
- * Plural, search-style names for category pages ("Indian / Desi Restaurants in Edison, NJ").
+ * Plural, search-style names for category pages ("Indian / Desi Restaurants in Edison, NJ"). A number fits in front of
+ * each ("12 grocery stores").
  * Categories added later in the admin catalog fall back to their own label.
  */
 const PLURALS: Record<string, string> = {
   restaurant: 'Indian / Desi Restaurants',
-  quick_service: 'Takeout & quick service',
-  sweets_mithai: 'Sweet shops & snacks',
+  quick_service: 'Takeout & quick service places',
+  sweets_mithai: 'Sweet & snack shops',
   bakery_cafe: 'Bakeries & chai cafés',
   food_truck: 'Food trucks',
   catering: 'Caterers',
@@ -20,21 +21,21 @@ const PLURALS: Record<string, string> = {
   beauty_salon: 'Beauty salons',
   barber_shop: 'Barber shops',
   mehndi_artist: 'Mehndi & henna artists',
-  tailoring: 'Tailors & alterations',
+  tailoring: 'Tailors & alteration shops',
   event_planner: 'Event & wedding planners',
   photography: 'Photographers',
   videography: 'Videographers',
-  dj_music: 'DJs, dhol & music',
+  dj_music: 'DJs, dhol players & bands',
   banquet_hall: 'Banquet & party halls',
   dance_studio: 'Dance & music classes',
   travel_agent: 'Travel agents',
   courier_delivery: 'Courier & parcel services',
-  money_transfer: 'Money transfer & forex',
+  money_transfer: 'Money transfer & forex services',
   insurance: 'Insurance agents',
-  laundry: 'Laundry & dry cleaners',
+  laundry: 'Laundries & dry cleaners',
   auto_truck: 'Auto & truck repair shops',
   fitness_yoga: 'Yoga & fitness studios',
-  other_service: 'Local businesses',
+  other_service: 'Other local businesses',
   temple: 'Temples',
   gurdwara: 'Gurdwaras',
   pooja_services: 'Pandits & pooja services',
