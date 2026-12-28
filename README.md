@@ -95,6 +95,8 @@ and writes each to disk at once, because `ng build` keeps every page in memory a
 - Every business page has a form: "Get Quote" for insurance (main or extra category), "Send Enquiry" for all others
   (`features/business/enquiry-dialog.component.ts`). No sign-in needed. The team reads them in the support portal and passes them
   on. The insurance types and coverage amounts are two lists in that file; the API keeps the text that was picked.
+  City category pages have the same form in a box beside the listings (`features/business/ask-box.component.ts`). There it goes to
+  the first three businesses at once, one request each, and the shopper can untick any of them.
 - Ratings come only from published Apneyy reviews; other places say "No rating yet" and
   "Be the first one to review" (`#write-review` on a business page opens the form). Lists have the rating
   from the build or the search, and a business page updates it when its reviews load.

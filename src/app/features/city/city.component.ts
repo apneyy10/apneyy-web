@@ -13,7 +13,7 @@ import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
 import { stateName } from '../../core/constants/geography.constant';
 import { categoryPlural, cityCategoryIndexable, inSentence } from '../../core/seo/category-names';
-import { CityCategory, cityCategoryDescription, cityCategoryIntro, cityCategoryQuestions, cityCategoryTitle, languageCounts } from '../../core/seo/city-category';
+import { CityCategory, cityCategoryDescription, cityCategoryIntro, cityCategoryQuestions, cityCategoryTitle, givesQuotes, languageCounts } from '../../core/seo/city-category';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
@@ -21,11 +21,12 @@ import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
 import { PagerComponent } from '../../shared/pager.component';
+import { AskBoxComponent } from '../business/ask-box.component';
 
 @Component({
   selector: 'app-city',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PagerComponent, CardSkeletonComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PagerComponent, CardSkeletonComponent, AskBoxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden bg-ink text-white">
@@ -56,39 +57,47 @@ import { PagerComponent } from '../../shared/pager.component';
           }
         </div>
       }
-      @if (list().length) {
-        <div class="mb-4 flex items-center justify-end gap-3">
-          @if (languages().length) {
-            <div class="-ml-4 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 pl-4" role="group" aria-label="Languages spoken">
-              <button type="button" class="apneyy-chip shrink-0" [attr.aria-pressed]="!language()" (click)="speak('')">Any language</button>
-              @for (l of languages(); track l.name) {
-                <button type="button" class="apneyy-chip shrink-0" [attr.aria-pressed]="language() === l.name" (click)="speak(l.name)">{{ l.name }} spoken <span class="text-ink-4">{{ l.count }}</span></button>
+      <!-- A category page has a second column. It must not depend on the listings, or the page would jump when they load. -->
+      <div [class]="cat() ? 'gap-x-8 gap-y-14 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]' : ''">
+        <div>
+          @if (list().length) {
+            <div class="mb-4 flex items-center justify-end gap-3">
+              @if (languages().length) {
+                <div class="-ml-4 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 pl-4" role="group" aria-label="Languages spoken">
+                  <button type="button" class="apneyy-chip shrink-0" [attr.aria-pressed]="!language()" (click)="speak('')">Any language</button>
+                  @for (l of languages(); track l.name) {
+                    <button type="button" class="apneyy-chip shrink-0" [attr.aria-pressed]="language() === l.name" (click)="speak(l.name)">{{ l.name }} spoken <span class="text-ink-4">{{ l.count }}</span></button>
+                  }
+                </div>
               }
+              <app-view-toggle />
             </div>
           }
-          <app-view-toggle />
+          <div id="listings" tabindex="-1" class="scroll-mt-24 focus:outline-none listings grid gap-5 sm:grid-cols-2 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [class.lg:grid-cols-3]="!cat()" [attr.data-view]="views.choice()">
+            @for (e of rows(); track e.id; let i = $index) {
+              <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
+            } @empty {
+              @if (data() !== undefined) {
+                <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
+              } @else if (hydrated()) {
+                @for (i of skeletons; track i) { <app-card-skeleton /> }
+              }
+            }
+          </div>
+          <app-pager [page]="page()" [pages]="pages()" for="listings" [params]="{}" />
+          <div class="mt-10 text-center">
+            <a routerLink="/search" [queryParams]="searchParams()" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
+          </div>
         </div>
-      }
-      <div id="listings" tabindex="-1" class="scroll-mt-24 focus:outline-none listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
-        @for (e of rows(); track e.id; let i = $index) {
-          <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
-        } @empty {
-          @if (data() !== undefined) {
-            <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
-          } @else if (hydrated()) {
-            @for (i of skeletons; track i) { <app-card-skeleton /> }
-          }
-        }
-      </div>
-      <app-pager [page]="page()" [pages]="pages()" for="listings" [params]="{}" />
-      <div class="mt-10 text-center">
-        <a routerLink="/search" [queryParams]="searchParams()" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
-      </div>
 
-      @if (about(); as a) {
-        <div class="mt-14 grid items-start gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        @if (about(); as a) {
+          @if (list().length) {
+            <div class="mt-10 lg:mt-0">
+              <app-ask-box class="lg:sticky lg:top-24" [kind]="a.quotes ? 'quote' : 'enquiry'" [what]="a.what" [listings]="shown()" />
+            </div>
+          }
           @if (a.questions.length) {
-            <section aria-labelledby="questions-h">
+            <section class="mt-14 lg:mt-0" aria-labelledby="questions-h">
               <h2 id="questions-h" class="apneyy-h2">Questions and answers</h2>
               @for (item of a.questions; track item.q) {
                 <h3 class="mt-6 font-semibold">{{ item.q }}</h3>
@@ -96,7 +105,7 @@ import { PagerComponent } from '../../shared/pager.component';
               }
             </section>
           }
-          <div class="space-y-8">
+          <div class="mt-10 space-y-8 lg:col-start-2 lg:mt-0">
             @for (box of a.links; track box.title) {
               <nav [attr.aria-label]="box.title">
                 <h2 class="font-display text-lg font-bold">{{ box.title }}</h2>
@@ -108,8 +117,8 @@ import { PagerComponent } from '../../shared/pager.component';
               </nav>
             }
           </div>
-        </div>
-      }
+        }
+      </div>
     </div>
   `,
 })
@@ -167,7 +176,7 @@ export class CityComponent {
   readonly languages = computed(() => languageCounts(this.list()));
   private readonly wanted = signal('');
   readonly language = computed(() => (this.languages().some(l => l.name === this.wanted()) ? this.wanted() : ''));
-  private readonly shown = computed(() => (this.language() ? this.list().filter(e => e.languages.includes(this.language())) : this.list()));
+  readonly shown = computed(() => (this.language() ? this.list().filter(e => e.languages.includes(this.language())) : this.list()));
   readonly pages = computed(() => pageCount(this.shown().length));
   readonly page = computed(() => Math.min(this.asked(), this.pages()));
   readonly rows = computed(() => pageOf(this.shown(), this.page()));
@@ -176,13 +185,15 @@ export class CityComponent {
   readonly intro = computed(() =>
     this.cat() ? cityCategoryIntro(this.words()) : `${plural(this.list().length, 'place')} in ${this.title()}, ${stateName(this.state())}: shopping, services, food and community.`
   );
-  /** Under the listings of a category: questions, and pages like this one. */
+  /** Around the listings of a category: who to ask, questions, and pages like this one. */
   readonly about = computed(() => {
     const d = this.data();
     const cat = this.cat();
     if (!d || !cat) return null;
     const near = (d.near?.[cat] ?? []).map(c => ({ link: `/city/${c.key}/${cat}`, name: `${c.city}, ${c.state}`, note: `${plural(c.count, 'place')}, ${c.miles} mi` }));
     return {
+      quotes: givesQuotes(cat),
+      what: `${inSentence(this.catPlural())} in ${d.city}`,
       questions: cityCategoryQuestions(this.words()),
       links: [
         { title: `More in ${d.city}`, items: this.related(cat) },

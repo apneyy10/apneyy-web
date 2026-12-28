@@ -18,6 +18,9 @@ export interface CityCategory {
   list: DirectoryEntry[];
 }
 
+/** Insurance gets "Get Quote" and all others "Send Enquiry", as on business pages. */
+export const givesQuotes = (category: string): boolean => category === 'insurance';
+
 /** Languages other than English, with how many listings speak each, most common first. */
 export function languageCounts(list: DirectoryEntry[]): { name: string; count: number }[] {
   const counts = new Map<string, number>();
@@ -45,12 +48,12 @@ export function cityCategoryTitle({ city, state, plural, list }: CityCategory): 
 const MAX_DESCRIPTION = 160;
 
 /** With the names of as many of the first listings as fit, so that no two pages have the same one. */
-export function cityCategoryDescription({ city, state, plural, list }: CityCategory): string {
+export function cityCategoryDescription({ city, state, category, plural, list }: CityCategory): string {
   const n = list.length;
   const languages = typicalLanguages(list);
   const compare = details(list);
   const start = `${n > 1 ? `${n.toLocaleString('en-US')} ${inSentence(plural)}` : plural} in ${city}, ${state}`;
-  const end = `.${languages.length ? ` ${andList(languages)} spoken.` : ''}${compare.length ? ` Compare ${andList(compare)}.` : ''}`;
+  const end = `.${languages.length ? ` ${andList(languages)} spoken.` : ''}${compare.length ? ` Compare ${andList(compare)}${givesQuotes(category) ? ', or get a free quote' : ''}.` : ''}`;
   for (let k = Math.min(3, n); k > 0; k--) {
     const names = list.slice(0, k).map(e => e.name.replace(/\.+$/, ''));
     const text = `${start}: ${k < n ? `${names.join(', ')} and more` : andList(names)}${end}`;
@@ -60,11 +63,11 @@ export function cityCategoryDescription({ city, state, plural, list }: CityCateg
 }
 
 /** The line under the page's heading. */
-export function cityCategoryIntro({ city, state, list }: CityCategory): string {
+export function cityCategoryIntro({ city, state, category, list }: CityCategory): string {
   const compare = list.length > 1 ? details(list) : [];
   return [
     `${list.length.toLocaleString('en-US')} ${list.length === 1 ? 'place' : 'places'} in ${city}, ${stateName(state)}.`,
-    ...(compare.length ? [`Compare ${andList(compare)}, then call or visit.`] : []),
+    ...(compare.length ? [`Compare ${andList(compare)}, then call or ${givesQuotes(category) ? 'get a free quote' : 'visit'}.`] : []),
     'Apneyy is free to use and open to everyone.',
   ].join(' ');
 }
@@ -92,6 +95,12 @@ export function cityCategoryQuestions({ city, state, category, plural, list }: C
   }
   const advice = ADVICE[category];
   if (advice) out.push({ q: advice.q.replace('{city}', city), a: advice.a });
+  if (list.length > 1) {
+    out.push({
+      q: `Can I ask several ${what} at once?`,
+      a: `Yes. Press ${givesQuotes(category) ? 'Get Quote' : 'Send Enquiry'} on this page, fill in one form and tick who gets it. Our team passes it on to each of them. It is free.`,
+    });
+  }
   return out;
 }
 

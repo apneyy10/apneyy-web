@@ -339,7 +339,7 @@ const LANGUAGE_CODES: Record<string, string> = {
         <app-lightbox [photos]="b.photos" [name]="b.name" [(index)]="lightboxIndex" (closed)="lightbox.set(null)" />
       }
       @if (asking()) {
-        <app-enquiry-dialog [kind]="askKind()" [businessId]="b.id" [businessName]="b.name" (closed)="asking.set(false)" />
+        <app-enquiry-dialog [kind]="askKind()" [businesses]="[b]" (closed)="asking.set(false)" />
       }
       @if (reporting()) {
         <app-report-dialog [businessId]="b.id" [businessName]="b.name" [returnUrl]="'/business/' + b.slug" (closed)="reporting.set(false)" />
