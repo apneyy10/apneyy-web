@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -6,17 +6,21 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ReviewService } from '../../core/member/review.service';
 import { Review } from '../../core/models/member.model';
 import { ToastService } from '../../core/ui/toast.service';
+import { PAGE_SIZE, pageCount, pageOf } from '../../core/util/pages.util';
+import { PagerComponent } from '../../shared/pager.component';
 import { StarsComponent } from '../../shared/stars.component';
 import { IconComponent } from '../../shared/icon.component';
 
 /** Fragment of a business page's address that opens the review form (also in rating.component.ts). */
 const WRITE = 'write-review';
+/** The most the API sends at a time. */
+const MOST = 50;
 
 /** Reviews load only when this section scrolls into view, so most visits cost no reads. */
 @Component({
   selector: 'app-reviews',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, StarsComponent, IconComponent],
+  imports: [DatePipe, FormsModule, RouterLink, StarsComponent, IconComponent, PagerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -57,7 +61,7 @@ const WRITE = 'write-review';
         </form>
       }
 
-      <div class="mt-5 space-y-3">
+      <div id="review-list" tabindex="-1" class="mt-5 scroll-mt-24 space-y-3 transition-opacity focus:outline-none" [class.opacity-50]="turning()" [attr.aria-busy]="turning()">
         @if (state() === 'loading') {
           @for (i of [1, 2]; track i) {
             <div class="space-y-2 rounded-2xl border border-line bg-white p-5"><div class="skeleton h-4 w-32"></div><div class="skeleton h-4 w-full"></div><div class="skeleton h-4 w-2/3"></div></div>
@@ -74,7 +78,7 @@ const WRITE = 'write-review';
             <button type="button" class="apneyy-btn-outline mt-4" (click)="load()">Try again</button>
           </div>
         }
-        @for (r of items(); track r.id) {
+        @for (r of rows(); track r.id) {
           <article class="animate-fade-up rounded-2xl border border-line bg-white p-5">
             <div class="flex items-center gap-3">
               <span class="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-saffron-light to-brand-light font-bold text-brand">{{ r.displayName[0] || 'A' }}</span>
@@ -86,10 +90,8 @@ const WRITE = 'write-review';
             @if (r.text) { <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-2">{{ r.text }}</p> }
           </article>
         }
-        @if (cursor) {
-          <button type="button" class="apneyy-btn-ghost w-full" (click)="loadMore()" [disabled]="busy()">Show more reviews</button>
-        }
       </div>
+      <app-pager [page]="page()" [pages]="pages()" for="review-list" (go)="go($event)" />
     </section>
   `,
 })
@@ -106,14 +108,19 @@ export class ReviewsComponent {
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly state = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  /** The newest reviews, as far as they are loaded. */
   readonly items = signal<Review[]>([]);
+  private readonly cursor = signal<string | null>(null);
+  readonly page = signal(1);
+  readonly pages = computed(() => pageCount(this.cursor() ? Math.max(this.summary()?.count ?? 0, this.items().length) : this.items().length));
+  readonly rows = computed(() => pageOf(this.items(), this.page()));
+  readonly turning = signal(false);
   readonly summary = signal<{ count: number; average: number } | null>(null);
   readonly mine = signal<Review | null>(null);
   readonly writing = signal(false);
   readonly busy = signal(false);
   readonly draftRating = signal(0);
   draftText = '';
-  cursor: string | null = null;
 
   constructor() {
     afterNextRender(() => {
@@ -139,10 +146,10 @@ export class ReviewsComponent {
   async load(): Promise<void> {
     this.state.set('loading');
     try {
-      const [summary, page] = await Promise.all([this.svc.summary(this.businessId()), this.svc.page(this.businessId(), null)]);
+      const [summary, page] = await Promise.all([this.svc.summary(this.businessId()), this.svc.page(this.businessId(), null, PAGE_SIZE)]);
       this.summary.set(summary);
       this.items.set(page.items);
-      this.cursor = page.cursor;
+      this.cursor.set(page.cursor);
       this.state.set('ready');
     } catch (e) {
       console.warn('Reviews not loaded', e);
@@ -153,14 +160,23 @@ export class ReviewsComponent {
     if (this.auth.signedIn()) this.mine.set(await this.svc.mine(this.businessId()).catch(() => null));
   }
 
-  async loadMore(): Promise<void> {
-    this.busy.set(true);
+  /** Reviews can only be read in order, so a page further down loads the ones before it too. */
+  async go(n: number): Promise<void> {
+    if (this.turning()) return;
+    this.turning.set(true);
     try {
-      const page = await this.svc.page(this.businessId(), this.cursor);
-      this.items.update(list => [...list, ...page.items]);
-      this.cursor = page.cursor;
+      while (this.cursor() && this.items().length < n * PAGE_SIZE) {
+        const next = await this.svc.page(this.businessId(), this.cursor(), Math.min(MOST, n * PAGE_SIZE - this.items().length));
+        // Their own review moves to the top when they save it, so it can come again here.
+        const seen = new Set(this.items().map(r => r.id));
+        this.items.update(list => [...list, ...next.items.filter(r => !seen.has(r.id))]);
+        this.cursor.set(next.cursor);
+      }
+      this.page.set(Math.min(n, this.pages()));
+    } catch {
+      this.toast.show('We couldn’t load more reviews. Please try again.', 'error');
     } finally {
-      this.busy.set(false);
+      this.turning.set(false);
     }
   }
 
@@ -192,6 +208,7 @@ export class ReviewsComponent {
       this.mine.set(saved);
       this.items.update(list => [saved, ...list.filter(r => r.id !== saved.id)]);
       if (isNew) this.summary.update(s => (s ? { count: s.count + 1, average: (s.average * s.count + saved.rating) / (s.count + 1) } : { count: 1, average: saved.rating }));
+      this.page.set(1);
       this.writing.set(false);
       this.toast.show('Thanks for your review!', 'success');
     } catch {

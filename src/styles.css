@@ -104,6 +104,18 @@
     @apply border-brand bg-brand-light text-brand-ink;
   }
 
+  /* A number or arrow under a list (PagerComponent). */
+  .apneyy-page {
+    @apply inline-flex h-10 min-w-9 select-none items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-2 text-sm font-semibold tabular-nums text-ink-2 transition sm:min-w-10 sm:px-3;
+  }
+  a.apneyy-page,
+  button.apneyy-page {
+    @apply hover:border-ink-4/50 hover:bg-sunk hover:text-ink active:scale-[.97];
+  }
+  .apneyy-page[aria-current='page'] {
+    @apply border-brand bg-brand text-white hover:border-brand hover:bg-brand hover:text-white;
+  }
+
   .apneyy-eyebrow {
     @apply text-xs font-bold uppercase tracking-[.16em] text-saffron-ink;
   }

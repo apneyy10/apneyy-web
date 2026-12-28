@@ -10,7 +10,7 @@ business portal `apneyy-crm` and the admin portal `apneyy-admin` use too.
   listing, the approved events and the settings from the API and writes small JSON files to
   `public/data/`. Home, category, city and business pages all read those files.
 - **Search asks the API.** `/search`, the suggestions under the search box and saved places come from
-  MongoDB through `core/data/search.service.ts`, one page of 24 at a time, so a newly approved
+  MongoDB through `core/data/search.service.ts`, one page of 10 at a time, so a newly approved
   listing is found at once and the site never downloads the whole directory.
 - **Every listing is a real page.** Each business, category and city is prerendered to HTML with
   title, description, canonical, Open Graph and JSON-LD (`LocalBusiness`, `BreadcrumbList`,
@@ -43,8 +43,8 @@ npm run images          # fetch stock photos listed in scripts/images/images.jso
 If the API can't be read, the build stops so the current deployment stays live. It never switches to
 sample data on its own.
 
-**Against bulk copying.** Anyone can download what is under `public/`, so no file there may hold the whole directory, and a category
-can be scrolled for 600 listings at most (`CATEGORY_MAX_CHUNKS` in `scripts/build-data.mjs`); city pages and search have the rest.
+**Against bulk copying.** Anyone can download what is under `public/`, so no file there may hold the whole directory, and a category's
+pages end at 600 listings (`CATEGORY_MAX_CHUNKS` in `scripts/build-data.mjs`); city pages and search have the rest.
 The API gives the full list only to a build that has `APNEYY_EXPORT_KEY`; `apneyy-api/deploy/deploy.sh` puts it in the Amplify app.
 
 Listing photos are downloaded once and saved as 480/960 px WebP in `public/img/l/`
@@ -86,6 +86,8 @@ and writes each to disk at once, because `ng build` keeps every page in memory a
 - Listings show as a list on phones (photo, address, Call button) and as tiles on bigger screens. The
   list/tile switch overrides that and is remembered in the browser. CSS picks the layout (`aslist:` and
   `listgrid:` in `tailwind.config.js`), so prerendered pages are right before scripts run.
+- Lists show 10 at a time with page numbers under them (`shared/pager.component.ts`, `core/util/pages.util.ts`). The page is in the
+  address (`?page=2`), so Back, reload and sharing keep it. The numbers a phone has no room for are left out by CSS.
 - Ratings come only from published Apneyy reviews; other places say "No rating yet" and
   "Be the first one to review" (`#write-review` on a business page opens the form). Lists have the rating
   from the build or the search, and a business page updates it when its reviews load.

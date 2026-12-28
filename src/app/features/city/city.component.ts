@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { concat, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { SearchService } from '../../core/data/search.service';
 import { MovedEntry, withMoved } from '../../core/util/entry.util';
+import { askedPage, hydrated } from '../../core/util/hydrated';
+import { PAGE_SIZE, pageCount, pageOf } from '../../core/util/pages.util';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
@@ -15,14 +17,12 @@ import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
-import { LoadMoreDirective } from '../../core/ui/load-more.directive';
-
-const PAGE = 24;
+import { PagerComponent } from '../../shared/pager.component';
 
 @Component({
   selector: 'app-city',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, LoadMoreDirective],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PagerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden bg-ink text-white">
@@ -60,18 +60,14 @@ const PAGE = 24;
       @if (list().length) {
         <div class="mb-4 flex justify-end"><app-view-toggle /></div>
       }
-      <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
-        @for (e of list().slice(0, limit()); track e.id; let i = $index) {
+      <div id="listings" tabindex="-1" class="scroll-mt-24 focus:outline-none listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
+        @for (e of rows(); track e.id; let i = $index) {
           <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
         } @empty {
           <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
         }
       </div>
-      @if (list().length > limit()) {
-        <div class="mt-10 text-center" (appLoadMore)="more()">
-          <button type="button" class="apneyy-btn-outline" (click)="more()">Show more ({{ list().length - limit() }} left)</button>
-        </div>
-      }
+      <app-pager [page]="page()" [pages]="pages()" for="listings" [params]="{}" />
       <div class="mt-10 text-center">
         <a routerLink="/search" [queryParams]="searchParams()" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
       </div>
@@ -88,8 +84,6 @@ export class CityComponent {
 
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   readonly cat = computed(() => this.params().get('category') ?? '');
-  /** Cards drawn so far; more are added as the shopper scrolls. */
-  readonly limit = signal(PAGE);
   readonly data = toSignal<CityData | null>(
     this.route.paramMap.pipe(
       map(p => ({ state: p.get('state') ?? '', city: p.get('city') ?? '' })),
@@ -124,20 +118,19 @@ export class CityComponent {
   );
   readonly list = computed(() => {
     const built = (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat()));
-    return withMoved(built, this.moved(), true);
+    return withMoved(built, this.hydrated() ? this.moved() : [], true);
   });
+  private readonly hydrated = hydrated(() => !!this.data());
+  private readonly asked = askedPage(this.hydrated);
+  readonly pages = computed(() => pageCount(this.list().length));
+  readonly page = computed(() => Math.min(this.asked(), this.pages()));
+  readonly rows = computed(() => pageOf(this.list(), this.page()));
 
   private prettyCity(): string {
     return (this.params().get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
-  more(): void {
-    this.limit.update(n => n + PAGE);
-  }
-
   constructor() {
-    // Another city or category starts from the first 24 cards again.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.limit.set(PAGE));
     effect(() => {
       const d = this.data();
       const cat = this.cat();
@@ -166,7 +159,7 @@ export class CityComponent {
                 '@context': 'https://schema.org',
                 '@type': 'ItemList',
                 name: `${plural} in ${city}, ${state}`,
-                itemListElement: this.list().slice(0, 30).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
+                itemListElement: this.list().slice(0, PAGE_SIZE).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
               }]
             : []),
         ],

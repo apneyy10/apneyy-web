@@ -11,7 +11,7 @@ type Row = Omit<Review, 'createdAt' | 'updatedAt'> & { createdAt: string; update
 
 const toReview = (r: Row): Review => ({ ...r, createdAt: new Date(r.createdAt), updatedAt: r.updatedAt ? new Date(r.updatedAt) : null });
 
-/** Reviews and problem reports. Reviews load in pages of 5, when the section scrolls into view. */
+/** Reviews and problem reports. Reviews load a page at a time, when the section scrolls into view. */
 @Injectable({ providedIn: 'root' })
 export class ReviewService {
   private readonly api = inject(ApiService);
@@ -20,7 +20,7 @@ export class ReviewService {
     return this.api.get(`/public/businesses/${encodeURIComponent(businessId)}/rating`);
   }
 
-  async page(businessId: string, cursor: string | null, limit = 5): Promise<ReviewPage> {
+  async page(businessId: string, cursor: string | null, limit: number): Promise<ReviewPage> {
     const page = await this.api.get<{ items: Row[]; cursor: string | null }>(`/public/businesses/${encodeURIComponent(businessId)}/reviews`, { cursor, limit });
     return { items: page.items.map(toReview), cursor: page.cursor };
   }

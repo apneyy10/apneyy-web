@@ -1,13 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Subscription, concat, from, map, mergeMap, of, switchMap, tap, toArray } from 'rxjs';
+import { Subscription, concat, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { SearchService } from '../../core/data/search.service';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CategoryData, DirectoryEntry } from '../../core/models/directory.model';
-import { LoadMoreDirective } from '../../core/ui/load-more.directive';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
@@ -15,19 +14,20 @@ import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { MovedEntry, withMoved } from '../../core/util/entry.util';
 import { isOpenNow } from '../../core/util/hours.util';
+import { askedPage, hydrated } from '../../core/util/hydrated';
+import { PAGE_SIZE, pageCount, pageOf } from '../../core/util/pages.util';
 import { IconComponent } from '../../shared/icon.component';
+import { PagerComponent } from '../../shared/pager.component';
 import { PhotoComponent } from '../../shared/photo.component';
 import { categoryPlural, inSentence } from '../../core/seo/category-names';
 import { COVERAGE } from '../../core/seo/coverage';
 import { FeaturesService } from '../../core/ui/features.service';
 import { NotFoundComponent } from '../pages/not-found.component';
 
-const PAGE = 24;
-
 @Component({
   selector: 'app-category',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PhotoComponent, LoadMoreDirective, CardSkeletonComponent, NotFoundComponent],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PhotoComponent, PagerComponent, CardSkeletonComponent, NotFoundComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (unknown()) {
@@ -59,7 +59,7 @@ const PAGE = 24;
     <div class="apneyy-container py-8">
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         @if (hasHours()) {
-        <button type="button" class="apneyy-chip" [attr.aria-pressed]="openNow()" (click)="openNow.set(!openNow())">
+        <button type="button" class="apneyy-chip" [attr.aria-pressed]="openNow()" (click)="toggleOpenNow()">
           <span class="h-2 w-2 rounded-full" [class]="openNow() ? 'bg-green-600' : 'bg-ink-4'"></span> Open now
         </button>
         }
@@ -68,17 +68,23 @@ const PAGE = 24;
           <app-view-toggle />
         </div>
       </div>
-      @if (list().length) {
-        <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
-          @for (e of list().slice(0, limit()); track e.id; let i = $index) {
-            <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
-          }
-        </div>
-        @if (hasMore()) {
-          <div class="mt-10 text-center" (appLoadMore)="more()">
-            <button type="button" class="apneyy-btn-outline" [disabled]="fetching()" (click)="more()">{{ fetching() ? 'Loading…' : 'Show more' }}</button>
+      @if (rows().length || !ready()) {
+        @if (failed()) {
+          <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-12 text-center">
+            <p class="text-ink-3">We couldn’t load this page. Check your connection and try again.</p>
+            <button type="button" class="apneyy-btn-primary mt-6" (click)="failed.set(false)">Try again</button>
           </div>
-        } @else if (cutOff()) {
+        } @else {
+          <div id="listings" tabindex="-1" class="scroll-mt-24 focus:outline-none listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
+            @for (e of rows(); track e.id; let i = $index) {
+              <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
+            } @empty {
+              @for (i of skeletons; track i) { <app-card-skeleton /> }
+            }
+          </div>
+        }
+        <app-pager [page]="page()" [pages]="pages()" for="listings" [params]="{}" />
+        @if (cutOff() && page() === pages()) {
           <div class="mt-10 text-center">
             <p class="text-ink-2">Looking for more {{ plural().toLowerCase() }}? Pick your city or search near you.</p>
             <div class="mt-4 flex flex-wrap justify-center gap-3">
@@ -87,10 +93,6 @@ const PAGE = 24;
             </div>
           </div>
         }
-      } @else if (hasMore()) {
-        <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()" (appLoadMore)="more()">
-          @for (i of [1, 2, 3]; track i) { <app-card-skeleton /> }
-        </div>
       } @else {
         <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-16 text-center">
           <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-light text-3xl text-brand"><app-icon [name]="icon()" /></span>
@@ -106,6 +108,7 @@ const PAGE = 24;
 export class CategoryComponent {
   readonly views = inject(ListingViewService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly dataSvc = inject(DataService);
   private readonly search = inject(SearchService);
   private readonly cats = inject(CategoryService);
@@ -125,13 +128,15 @@ export class CategoryComponent {
   readonly unknown = computed(() => !!this.id() && !this.data() && !this.cats.get(this.id()));
   readonly hasHours = inject(FeaturesService).hasHours;
   readonly openNow = signal(false);
-  readonly limit = signal(PAGE);
+  readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, i) => i);
+  private readonly hydrated = hydrated(() => !!this.data());
+  private readonly asked = askedPage(this.hydrated);
 
   /** Chunks loaded after the first (big categories are split; see build-data.mjs). */
   private readonly extra = signal<DirectoryEntry[]>([]);
-  private readonly loadedPages = signal(1);
-  readonly fetching = signal(false);
-  private fetchSub: Subscription | null = null;
+  private readonly loaded = signal(1);
+  readonly failed = signal(false);
+  private fetching: Subscription | null = null;
 
   /** Listings the support team moved since the page was built. */
   private readonly moved = toSignal(
@@ -149,53 +154,62 @@ export class CategoryComponent {
   readonly icon = computed(() => this.cats.icon(this.id()));
   readonly image = computed(() => this.cats.image(this.id()));
   readonly count = computed(() => this.data()?.total ?? this.data()?.entries.length ?? 0);
-  private readonly morePages = computed(() => this.loadedPages() < (this.data()?.pages ?? 1));
-  readonly list = computed(() => {
+  private readonly chunks = computed(() => this.data()?.pages ?? 1);
+  /** What the chunks hold. Less than the category when it has more than CATEGORY_MAX_CHUNKS of them (build-data.mjs). */
+  private readonly max = computed(() => (this.chunks() > 1 ? Math.min(this.count(), this.chunks() * this.data()!.entries.length) : this.count()));
+  readonly cutOff = computed(() => this.max() < this.count());
+  private readonly allLoaded = computed(() => this.loaded() >= this.chunks());
+  /** The start of the category, as far as it is loaded. */
+  private readonly list = computed(() => {
     const built = [...(this.data()?.entries ?? []), ...this.extra()];
-    let l = withMoved(built, this.moved(), built.length >= this.count());
-    if (this.openNow()) l = l.filter(e => isOpenNow(e.hours, e.timezone) === true);
-    return l;
+    const l = withMoved(built, this.hydrated() ? this.moved() : [], built.length >= this.count());
+    return this.cutOff() ? l.slice(0, this.max()) : l;
   });
-  readonly hasMore = computed(() => this.list().length > this.limit() || this.morePages());
-
-  /** The category has more listings than can be scrolled through here (CATEGORY_MAX_CHUNKS in build-data.mjs). */
-  readonly cutOff = computed(() => !this.hasMore() && this.count() > (this.data()?.entries.length ?? 0) + this.extra().length);
+  private readonly shown = computed(() => (this.openNow() ? this.list().filter(e => isOpenNow(e.hours, e.timezone) === true) : this.list()));
+  readonly pages = computed(() => pageCount(this.allLoaded() || this.openNow() ? this.shown().length : this.max()));
+  readonly page = computed(() => Math.min(this.asked(), this.pages()));
+  /** "Open now" can hide most listings, so its pages are known only once everything is loaded. */
+  readonly ready = computed(() => this.allLoaded() || (!this.openNow() && this.list().length >= this.page() * PAGE_SIZE));
+  readonly rows = computed(() => (this.ready() ? pageOf(this.shown(), this.page()) : []));
 
   constructor() {
     // A new category starts from its first chunk again.
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => {
-      this.fetchSub?.unsubscribe();
+      this.fetching?.unsubscribe();
+      this.fetching = null;
       this.extra.set([]);
-      this.loadedPages.set(1);
-      this.fetching.set(false);
-      this.limit.set(PAGE);
+      this.loaded.set(1);
+      this.failed.set(false);
+    });
+    // A page further down needs every chunk before it too, because a moved listing shifts the ones after it.
+    effect(() => {
+      const next = this.loaded() + 1;
+      if (this.ready() || this.failed()) return;
+      const enough = Math.ceil((this.page() * PAGE_SIZE) / this.data()!.entries.length);
+      const upTo = this.openNow() ? this.chunks() : Math.min(this.chunks(), Math.max(enough, next));
+      untracked(() => this.load(next, upTo));
     });
   }
 
-  /** Show the next 24 cards, fetching the next chunk of listings first when they run out. */
-  more(): void {
-    if (this.list().length > this.limit()) {
-      this.limit.update(n => n + PAGE);
-      return;
-    }
-    if (!this.morePages() || this.fetching()) return;
-    const id = this.id();
-    const first = this.loadedPages() + 1;
-    // "Open now" can hide most listings, so fetch every remaining chunk at once (a few in parallel)
-    // instead of one per scroll step. Otherwise fetch just the next chunk.
-    const last = this.openNow() ? (this.data()?.pages ?? 1) : first;
-    this.fetching.set(true);
-    this.fetchSub = from(Array.from({ length: last - first + 1 }, (_, i) => first + i))
-      .pipe(
-        mergeMap(n => this.dataSvc.categoryPage(id, n).pipe(map(entries => ({ n, entries }))), 6),
-        toArray()
-      )
-      .subscribe(chunks => {
-        const added = chunks.sort((a, b) => a.n - b.n).flatMap(c => c.entries);
-        this.extra.update(l => [...l, ...added]);
-        this.loadedPages.set(last);
-        this.fetching.set(false);
-      });
+  toggleOpenNow(): void {
+    this.openNow.update(on => !on);
+    if (this.asked() > 1) void this.router.navigate([], { replaceUrl: true });
+  }
+
+  private load(from: number, upTo: number): void {
+    // A cached answer comes at once, before `fetching` is set.
+    if (this.fetching && !this.fetching.closed) return;
+    this.fetching = forkJoin(Array.from({ length: upTo - from + 1 }, (_, i) => this.dataSvc.categoryChunk(this.id(), from + i))).subscribe({
+      next: added => {
+        this.fetching = null;
+        this.extra.update(l => [...l, ...added.flat()]);
+        this.loaded.set(upTo);
+      },
+      error: () => {
+        this.fetching = null;
+        this.failed.set(true);
+      },
+    });
   }
 
   private setSeo(id: string, d?: CategoryData | null): void {
@@ -217,7 +231,7 @@ export class CategoryComponent {
               '@context': 'https://schema.org',
               '@type': 'ItemList',
               name: plural,
-              itemListElement: d.entries.slice(0, 30).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
+              itemListElement: d.entries.slice(0, PAGE_SIZE).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
             }]
           : []),
       ],
