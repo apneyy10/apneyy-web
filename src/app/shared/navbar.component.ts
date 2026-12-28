@@ -27,7 +27,7 @@ import { environment } from '../../environments/environment';
           </div>
         }
 
-        <div class="ml-auto hidden items-center gap-1 md:flex">
+        <div class="ml-auto hidden items-center md:flex [&>a]:px-2.5">
           <a routerLink="/search" class="apneyy-btn-ghost" [class.!text-brand]="onSearch()">Explore</a>
           <a routerLink="/categories" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Categories</a>
           @if (features().navCities) { <a routerLink="/cities" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Cities</a> }
