@@ -1,6 +1,6 @@
 import { countryOf, stateName } from '../constants/geography.constant';
 import { DirectoryEntry } from '../models/directory.model';
-import { andList, orList, otherLanguages } from '../util/text.util';
+import { andList, orList, otherLanguages, plural as counted } from '../util/text.util';
 import { ADVICE, Question } from './category-advice';
 import { inSentence } from './category-names';
 
@@ -32,11 +32,15 @@ export function languageCounts(list: DirectoryEntry[]): { name: string; count: n
 const typicalLanguages = (list: DirectoryEntry[]): string[] =>
   languageCounts(list).filter(l => l.count * 5 >= list.length).slice(0, 2).map(l => l.name);
 
-/** What the listings have for a shopper to compare. */
-const details = (list: DirectoryEntry[]): string[] => [
-  ...(list.some(e => e.street) ? ['addresses'] : []),
-  ...(list.some(e => e.phone) ? ['phone numbers'] : []),
-];
+/** What a shopper finds on the listings: "Compare addresses and phone numbers", or "See the address" of a single one. */
+function details(list: DirectoryEntry[]): string {
+  const several = list.length > 1;
+  const found = [
+    ...(list.some(e => e.street) ? [several ? 'addresses' : 'address'] : []),
+    ...(list.some(e => e.phone) ? [several ? 'phone numbers' : 'phone number'] : []),
+  ];
+  return found.length ? `${several ? 'Compare' : 'See the'} ${andList(found)}` : '';
+}
 
 export function cityCategoryTitle({ city, state, plural, list }: CityCategory): string {
   const count = list.length >= 10 ? `${list.length.toLocaleString('en-US')} ` : '';
@@ -44,19 +48,32 @@ export function cityCategoryTitle({ city, state, plural, list }: CityCategory): 
   return `${count}${plural} in ${city}, ${state}${languages.length ? ` | ${languages.join(' & ')} spoken` : ''}`;
 }
 
+/** With the names of the first listings, so that no two pages have the same one. */
+export function cityCategoryDescription({ city, state, category, plural, list }: CityCategory): string {
+  const languages = typicalLanguages(list);
+  const found = details(list);
+  return describe(`${list.length > 1 ? `${list.length.toLocaleString('en-US')} ${inSentence(plural)}` : plural} in ${city}, ${state}`, names(list), [
+    ...(languages.length ? [`${andList(languages)} spoken`] : []),
+    ...(found ? [found + (givesQuotes(category) ? ', or get a free quote' : '')] : []),
+  ]);
+}
+
+/** For the page of a whole city: in a small place who is there, otherwise the kinds of business, most common first. */
+export function cityDescription(city: string, state: string, list: DirectoryEntry[], kinds: string[]): string {
+  return describe(`${counted(list.length, 'business', 'businesses')} in ${city}, ${state}`, list.length < 4 ? names(list) : kinds, [details(list)].filter(Boolean));
+}
+
+const names = (list: DirectoryEntry[]): string[] => list.map(e => e.name.replace(/\.+$/, ''));
+
 /** Search engines show about this much of a description. */
 const MAX_DESCRIPTION = 160;
 
-/** With the names of as many of the first listings as fit, so that no two pages have the same one. */
-export function cityCategoryDescription({ city, state, category, plural, list }: CityCategory): string {
-  const n = list.length;
-  const languages = typicalLanguages(list);
-  const compare = details(list);
-  const start = `${n > 1 ? `${n.toLocaleString('en-US')} ${inSentence(plural)}` : plural} in ${city}, ${state}`;
-  const end = `.${languages.length ? ` ${andList(languages)} spoken.` : ''}${compare.length ? ` Compare ${andList(compare)}${givesQuotes(category) ? ', or get a free quote' : ''}.` : ''}`;
-  for (let k = Math.min(3, n); k > 0; k--) {
-    const names = list.slice(0, k).map(e => e.name.replace(/\.+$/, ''));
-    const text = `${start}: ${k < n ? `${names.join(', ')} and more` : andList(names)}${end}`;
+/** As many of the first items as fit, up to three. */
+function describe(start: string, items: string[], sentences: string[]): string {
+  const end = ['', ...sentences].join('. ') + '.';
+  for (let k = Math.min(3, items.length); k > 0; k--) {
+    const some = items.slice(0, k);
+    const text = `${start}: ${k < items.length ? `${some.join(', ')} and more` : andList(some)}${end}`;
     if (text.length <= MAX_DESCRIPTION) return text;
   }
   return start + end;
@@ -64,10 +81,10 @@ export function cityCategoryDescription({ city, state, category, plural, list }:
 
 /** The line under the page's heading. */
 export function cityCategoryIntro({ city, state, category, list }: CityCategory): string {
-  const compare = list.length > 1 ? details(list) : [];
+  const found = list.length > 1 ? details(list) : '';
   return [
-    `${list.length.toLocaleString('en-US')} ${list.length === 1 ? 'place' : 'places'} in ${city}, ${stateName(state)}.`,
-    ...(compare.length ? [`Compare ${andList(compare)}, then call or ${givesQuotes(category) ? 'get a free quote' : 'visit'}.`] : []),
+    `${counted(list.length, 'place')} in ${city}, ${stateName(state)}.`,
+    ...(found ? [`${found}, then call or ${givesQuotes(category) ? 'get a free quote' : 'visit'}.`] : []),
     'Apneyy is free to use and open to everyone.',
   ].join(' ');
 }

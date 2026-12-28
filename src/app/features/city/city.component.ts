@@ -13,7 +13,7 @@ import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
 import { stateName } from '../../core/constants/geography.constant';
 import { categoryPlural, cityCategoryIndexable, inSentence } from '../../core/seo/category-names';
-import { CityCategory, cityCategoryDescription, cityCategoryIntro, cityCategoryQuestions, cityCategoryTitle, givesQuotes, languageCounts } from '../../core/seo/city-category';
+import { CityCategory, cityCategoryDescription, cityCategoryIntro, cityCategoryQuestions, cityCategoryTitle, cityDescription, givesQuotes, languageCounts } from '../../core/seo/city-category';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
@@ -250,14 +250,11 @@ export class CityComponent {
       });
       return;
     }
-    const top = this.cats()
-      .filter(c => c.id !== 'other_service')
-      .slice(0, 3)
-      .map(c => inSentence(categoryPlural(c.id, c.label)))
-      .join(', ');
+    const other = this.cats().filter(c => c.id === 'other_service');
+    const kinds = [...this.cats().filter(c => !other.includes(c)), ...other].map(c => inSentence(categoryPlural(c.id, c.label)));
     this.seo.set({
       title: `Businesses in ${city}, ${state}`,
-      description: `${plural(d?.entries.length ?? 0, 'business', 'businesses')} in ${city}, ${stateName(state)}${top ? ': ' + top + ' and more' : ''}. Addresses and phone numbers on Apneyy.`,
+      description: cityDescription(city, state, d?.entries ?? [], kinds),
       path,
       noindex: !d || !d.entries.length,
       jsonLd: this.seo.breadcrumbs(crumbs),
