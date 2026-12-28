@@ -35,13 +35,17 @@ npm run images          # fetch stock photos listed in scripts/images/images.jso
 | --- | --- | --- |
 | `SITE_URL` | `https://apneyy.com` | Origin used for canonical URLs and the sitemap |
 | `APNEYY_API_URL` | `apiUrl` in `environment.ts` | API the build reads listings from |
+| `APNEYY_EXPORT_KEY` | unset | Key for reading every listing from the API. Set in Amplify; never commit it |
+| `APNEYY_RAW_FILE` | unset | Read the listings from this JSON file instead of the API (local builds without the key) |
 | `APNEYY_SAMPLE_DATA` | unset | `1` = use the sample listings (preview environments) |
 | `APNEYY_PRUNE_PHOTOS` | unset | `1` = delete `public/img/l` copies no listing uses any more (local runs) |
 
-If the API can't be read, the build
-reuses the listings the live site published last time (`/data/snapshot.json`). If that isn't
-available either, the build stops so the current deployment stays live. It never switches to
+If the API can't be read, the build stops so the current deployment stays live. It never switches to
 sample data on its own.
+
+**Against bulk copying.** Anyone can download what is under `public/`, so no file there may hold the whole directory, and a category
+can be scrolled for 600 listings at most (`CATEGORY_MAX_CHUNKS` in `scripts/build-data.mjs`); city pages and search have the rest.
+The API gives the full list only to a build that has `APNEYY_EXPORT_KEY`; `apneyy-api/deploy/deploy.sh` puts it in the Amplify app.
 
 Listing photos are downloaded once and saved as 480/960 px WebP in `public/img/l/`
 (committed), so cards load ~40 KB instead of ~1.7 MB PNGs. New photos are converted during

@@ -13,13 +13,14 @@
  * Env:
  *   SITE_URL             Canonical origin, default https://apneyy.com
  *   APNEYY_API_URL       The API to read, default `apiUrl` in src/environments/environment.ts
+ *   APNEYY_EXPORT_KEY    Lets this build read every listing from the API; nobody else can
  *   APNEYY_SAMPLE_DATA=1 Use the bundled sample businesses (preview deployments only)
- *   APNEYY_FROM_LIVE=1   Reuse the live site's published listings (local testing without the API)
+ *   APNEYY_RAW_FILE      Read the listings from this JSON file instead (local testing without the key)
  *
- * If the API can't be read the build
- * reuses the listings the live site published last time (public/data/snapshot.json).
- * If that isn't available either the build stops, so the current site stays up.
+ * If the API can't be read the build stops, so the current site stays up.
  * It never falls back to sample data on its own.
+ *
+ * No file here may hold the whole directory: everything under public/ can be downloaded by anyone.
  */
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,7 +37,8 @@ const USE_SAMPLE = process.env.APNEYY_SAMPLE_DATA === '1';
 
 async function api(path) {
   if (!API_URL) throw new Error('apiUrl is not set in src/environments/environment.ts');
-  const res = await fetch(API_URL + path, { signal: AbortSignal.timeout(30_000) });
+  const key = process.env.APNEYY_EXPORT_KEY;
+  const res = await fetch(API_URL + path, { headers: key ? { 'x-export-key': key } : {}, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   return res.json();
 }
@@ -104,22 +106,6 @@ async function fetchSettings() {
     console.warn(`[data] settings not read (${e.message}); using built-in categories and default sections.`);
     return { catalog: null, features: null };
   }
-}
-
-/**
- * If the API can't be read, rebuild from the copy the live site published last
- * time, so the site keeps its listings instead of failing or
- * falling back to sample data.
- */
-async function fetchPublishedSnapshot() {
-  const get = async path => {
-    const r = await fetch(`${SITE_URL}/data/${path}`, { signal: AbortSignal.timeout(30000) });
-    if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error(`${path}: HTTP ${r.status}`);
-    return r.json();
-  };
-  const snap = await get('snapshot.json');
-  if (snap.sample || !Array.isArray(snap.businesses) || !snap.businesses.length) throw new Error('snapshot.json has no real listings');
-  return snap;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,17 +185,41 @@ function cleanLanguageLine(l) {
   return { language: str(l.language), text: str(l.text), english: str(l.english) };
 }
 
+/**
+ * Names copied from other sources can carry characters nobody sees, or that show as empty boxes.
+ * The joiners some scripts need (U+200C, U+200D) stay. Same rule as tidyName() in src/app/core/util/text.util.ts.
+ */
+export function tidyName(s) {
+  return str(s).replace(/[\p{Cc}\p{Co}\u200b\u200e\u200f\u2028-\u202e\u2060\ufeff\ufffd]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** A filter shows once this many listings can match it. With fewer, nearly every search it is used in comes back empty. */
+const MIN_FOR_FILTER = 10;
+
+/** Which search filters enough listings can match. The site leaves the others out. */
+export function usedFilters(entries) {
+  const used = key => {
+    const counts = new Map();
+    for (const e of entries) for (const v of new Set(e[key])) counts.set(v, (counts.get(v) || 0) + 1);
+    return [...counts].filter(([, n]) => n >= MIN_FOR_FILTER).map(([v]) => v).sort();
+  };
+  return { languages: used('languages'), dietary: used('dietary'), services: used('services'), hours: entries.filter(e => e.hours).length >= MIN_FOR_FILTER };
+}
+
 /** The public shape of a business. Never includes owner, compliance or audit fields. */
 function toPublicBusiness(raw) {
   const a = raw.address || {};
   const city = tidyCity(a.city);
   const state = str(a.state).toUpperCase();
   const slug = slugify(raw.slug) || raw.id;
+  const name = tidyName(raw.name);
+  const nameNative = tidyName(raw.nameNative);
   return {
     id: raw.id,
     slug,
-    name: str(raw.name),
-    nameNative: str(raw.nameNative),
+    name,
+    // Some owners type the same name twice.
+    nameNative: nameNative.toLowerCase() === name.toLowerCase() ? '' : nameNative,
     category: str(raw.category) || 'other_service',
     additionalCategories: arr(raw.additionalCategories).filter(c => c !== str(raw.category)).slice(0, 3),
     connections: arr(raw.indianConnection),
@@ -394,6 +404,11 @@ function newestMix(entries, groups, count = 12) {
 
 /** Listings per category data file. Big categories are split so a page never downloads thousands at once. */
 const CATEGORY_CHUNK = 120;
+/**
+ * How far a category can be scrolled. Without an end, about a hundred files would hold every restaurant with its phone
+ * number. City pages and search have the rest.
+ */
+const CATEGORY_MAX_CHUNKS = 5;
 
 const xmlEscape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -443,51 +458,32 @@ async function main() {
   let features = null;
   let events = [];
   let source = 'api';
-  let published = null;
 
   if (USE_SAMPLE) {
     raw = sampleBusinesses();
     source = 'sample';
   } else if (process.env.APNEYY_RAW_FILE) {
-    // Local testing only: raw business documents from a JSON file.
+    // Local testing only: listings as the API sends them. Events and settings are public, so they still come from the API.
     raw = JSON.parse(readFileSync(process.env.APNEYY_RAW_FILE, 'utf8'));
+    [{ catalog, features }, events] = await Promise.all([fetchSettings(), fetchEvents()]);
     source = 'file';
-  } else if (process.env.APNEYY_FROM_LIVE === '1') {
-    // Local testing only: reuse what the live site published, without the API.
-    published = await fetchPublishedSnapshot();
-    ({ catalog, features } = published);
-    source = 'published';
   } else {
     try {
       [raw, { catalog, features }, events] = await Promise.all([fetchVerifiedBusinesses(), fetchSettings(), fetchEvents()]);
     } catch (e) {
-      console.warn(`[data] Could not read businesses: ${e.message.replace(/\.+$/, "")}.`);
-      try {
-        published = await fetchPublishedSnapshot();
-        ({ catalog, features } = published);
-        source = 'published';
-        console.warn(`[data] Using the ${published.businesses.length} listings the live site published last time (${SITE_URL}).`);
-      } catch (e2) {
-        // Failing keeps the current deployment live. Never ship sample data by accident:
-        // that is what replaced all real listings when the database quota ran out.
-        console.error(`[data] Live site snapshot not available either (${e2.message}). Stopping the build so the current site stays up.`);
-        process.exit(1);
-      }
+      // Failing keeps the current deployment live. Never ship sample data by accident:
+      // that is what replaced all real listings when the database quota ran out.
+      const hint = /HTTP 403/.test(e.message) ? ' APNEYY_EXPORT_KEY is missing or not the one the API has.' : '';
+      console.error(`[data] Could not read businesses: ${e.message.replace(/\.+$/, '')}.${hint} Stopping the build so the current site stays up.`);
+      process.exit(1);
     }
-    if (!raw.length && !published) {
+    if (!raw.length) {
       console.error('[data] The API returned no verified businesses. Stopping the build so the current site stays up. Use APNEYY_SAMPLE_DATA=1 for a preview with sample data.');
       process.exit(1);
     }
   }
 
-  const businesses = published
-    ? published.businesses
-        .filter(b => b?.name && b.address?.city && b.address?.state)
-        .map(b => {
-          const city = tidyCity(b.address.city);
-          return { ...b, address: { ...b.address, city }, cityKey: `${b.address.state.toLowerCase()}/${slugify(city)}` };
-        })
-    : raw.map(toPublicBusiness).filter(b => b.name && b.address.city && b.address.state);
+  const businesses = raw.map(toPublicBusiness).filter(b => b.name && b.address.city && b.address.state);
   if (source === 'api') await geocodeMissing(businesses);
   const photoKeys = await optimizePhotos(businesses, ROOT);
   if (process.env.APNEYY_PRUNE_PHOTOS === '1' && source === 'api') console.log(`[photos] pruned ${prunePhotos(photoKeys, ROOT)} unused files`);
@@ -499,8 +495,12 @@ async function main() {
     seen.add(b.slug);
   }
 
-  // Listings that lack a phone or street come after the complete ones in every list.
-  businesses.sort((a, b) => gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+  // Best first, by the rank the API gives each listing (points for a complete listing, reviews and so on, plus what an
+  // admin added). It's used here only: nothing this build writes may hold it. Without one, listings that lack a phone
+  // or street come after the complete ones.
+  const ranks = new Map(raw.map(b => [b.id, num(b.rank) ?? 0]));
+  const rank = b => ranks.get(b.id) ?? 0;
+  businesses.sort((a, b) => rank(b) - rank(a) || gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name));
   const entries = businesses.map(toEntry);
 
   rmSync(OUT, { recursive: true, force: true });
@@ -528,13 +528,9 @@ async function main() {
   }
 
   write('catalog.json', { items: catalog });
-  // Only read by the next build, as its fallback when the API can't be read.
-  if (!sample) write('snapshot.json', { generatedAt, sample, businesses, catalog, features });
-  // Which search filters any listing can match. The site leaves the others out, since they would only ever find nothing.
-  const used = key => [...new Set(entries.flatMap(e => e[key]))].sort();
   write('features.json', {
     web: features,
-    filters: { languages: used('languages'), dietary: used('dietary'), services: used('services'), hours: entries.some(e => e.hours) },
+    filters: usedFilters(entries),
   });
   write('events.json', { generatedAt, events });
   write('cities.json', { cities: cities.map(({ categories, ...c }) => c) });
@@ -542,7 +538,7 @@ async function main() {
     generatedAt,
     sample,
     total: entries.length,
-    newest: compactAll(newestMix(entries, categoryGroups(catalog))),
+    newest: compactAll(newestMix([...businesses].sort((a, b) => gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name)).map(toEntry), categoryGroups(catalog))),
     cities: cities.slice(0, 12).map(({ categories, ...c }) => c),
     cityCount: cities.length,
     categoryCounts,
@@ -558,7 +554,7 @@ async function main() {
     const cityCounts = {};
     for (const e of list) cityCounts[e.cityKey] = (cityCounts[e.cityKey] || 0) + 1;
     // The page file holds only the first chunk; the rest load as the shopper scrolls.
-    const pages = Math.max(1, Math.ceil(list.length / CATEGORY_CHUNK));
+    const pages = Math.min(CATEGORY_MAX_CHUNKS, Math.max(1, Math.ceil(list.length / CATEGORY_CHUNK)));
     for (let n = 2; n <= pages; n++) {
       write(`category/${id}/${n}.json`, { entries: compactAll(list.slice((n - 1) * CATEGORY_CHUNK, n * CATEGORY_CHUNK)) });
     }

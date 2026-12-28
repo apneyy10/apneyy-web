@@ -1,5 +1,5 @@
 import { DirectoryEntry } from '../models/directory.model';
-import { slugify, tidyCity } from './text.util';
+import { ownScriptName, slugify, tidyCity, tidyName } from './text.util';
 
 /**
  * Lists in public/data are written without empty fields to keep them small
@@ -11,8 +11,8 @@ export function expandEntry(e: Partial<DirectoryEntry>): DirectoryEntry {
   return {
     id: e.id ?? '',
     slug: e.slug ?? '',
-    name: e.name ?? '',
-    nameNative: e.nameNative ?? '',
+    name: tidyName(e.name ?? ''),
+    nameNative: ownScriptName(e.nameNative ?? '', e.name ?? ''),
     category: e.category ?? 'other_service',
     extraCategories: e.extraCategories ?? [],
     city,
@@ -41,6 +41,26 @@ export function expandEntry(e: Partial<DirectoryEntry>): DirectoryEntry {
 }
 
 export const expandEntries = (list: Partial<DirectoryEntry>[] | null | undefined): DirectoryEntry[] => (list ?? []).map(expandEntry);
+
+/** A listing the support team moved, and its place in the full list. */
+export interface MovedEntry {
+  entry: DirectoryEntry;
+  position: number;
+}
+
+/**
+ * Puts the moved listings in their places. `list` may be only the start of the full list; a listing that belongs
+ * further down is then left out until more is loaded (`complete` says there is no more).
+ */
+export function withMoved(list: DirectoryEntry[], moved: MovedEntry[], complete: boolean): DirectoryEntry[] {
+  if (!moved.length) return list;
+  const ids = new Set(moved.map(m => m.entry.id));
+  const out = list.filter(e => !ids.has(e.id));
+  for (const m of [...moved].sort((a, b) => a.position - b.position)) {
+    if (m.position <= out.length || complete) out.splice(Math.min(m.position, out.length), 0, m.entry);
+  }
+  return out;
+}
 
 /**
  * The first import (a spreadsheet) gave every listing generic pictures that aren't of the business. They

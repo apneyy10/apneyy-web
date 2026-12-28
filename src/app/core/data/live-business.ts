@@ -1,7 +1,7 @@
 import { ApiError, ApiService } from '../api/api.service';
 import { OpeningHours, PublicBusiness } from '../models/directory.model';
 import { ownPhotos } from '../util/entry.util';
-import { slugify, tidyCity } from '../util/text.util';
+import { ownScriptName, slugify, tidyCity, tidyName } from '../util/text.util';
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []);
@@ -26,8 +26,8 @@ export async function fetchLiveBusiness(api: ApiService, slug: string): Promise<
   return {
     id: str(d['id']),
     slug,
-    name: str(d['name']),
-    nameNative: str(d['nameNative']),
+    name: tidyName(str(d['name'])),
+    nameNative: ownScriptName(str(d['nameNative']), str(d['name'])),
     category: str(d['category']) || 'other_service',
     additionalCategories: arr(d['additionalCategories']).slice(0, 3),
     connections: arr(d['indianConnection']),

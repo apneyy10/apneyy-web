@@ -30,6 +30,7 @@ import { ReportDialogComponent } from './report-dialog.component';
 import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../shared/icon.component';
 import { photoSrcset } from '../../core/util/entry.util';
+import { spokenLanguages } from '../../core/util/text.util';
 
 type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[] } | { state: 'missing' } | { state: 'loading' };
 
@@ -420,7 +421,8 @@ export class BusinessComponent {
     const b = this.b();
     if (!b) return [];
     const out: { label: string; values: string[] }[] = [];
-    if (b.languages.length) out.push({ label: 'Languages spoken', values: b.languages });
+    const languages = spokenLanguages(b.languages);
+    if (languages.length) out.push({ label: 'Languages spoken', values: languages });
     if (b.cuisines.length) out.push({ label: 'Cuisine', values: b.cuisines.map(c => labelFor(CUISINES, c)) });
     if (b.dietary.length) out.push({ label: 'Dietary', values: b.dietary.map(d => labelFor(DIETARY, d)) });
     if (b.services.length) out.push({ label: 'Services', values: b.services.map(s => labelFor(SERVICES, s)) });

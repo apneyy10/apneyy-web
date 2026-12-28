@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Subscription, from, map, mergeMap, switchMap, tap, toArray } from 'rxjs';
+import { Subscription, concat, from, map, mergeMap, of, switchMap, tap, toArray } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
+import { SearchService } from '../../core/data/search.service';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CategoryData, DirectoryEntry } from '../../core/models/directory.model';
@@ -12,6 +13,7 @@ import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
+import { MovedEntry, withMoved } from '../../core/util/entry.util';
 import { isOpenNow } from '../../core/util/hours.util';
 import { IconComponent } from '../../shared/icon.component';
 import { PhotoComponent } from '../../shared/photo.component';
@@ -76,6 +78,14 @@ const PAGE = 24;
           <div class="mt-10 text-center" (appLoadMore)="more()">
             <button type="button" class="apneyy-btn-outline" [disabled]="fetching()" (click)="more()">{{ fetching() ? 'Loading…' : 'Show more' }}</button>
           </div>
+        } @else if (cutOff()) {
+          <div class="mt-10 text-center">
+            <p class="text-ink-2">Looking for more {{ plural().toLowerCase() }}? Pick your city or search near you.</p>
+            <div class="mt-4 flex flex-wrap justify-center gap-3">
+              <a routerLink="/cities" class="apneyy-btn-outline">Browse cities</a>
+              <a routerLink="/search" [queryParams]="{ cat: id() }" class="apneyy-btn-primary">Search {{ plural().toLowerCase() }}</a>
+            </div>
+          </div>
         }
       } @else if (hasMore()) {
         <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()" (appLoadMore)="more()">
@@ -97,6 +107,7 @@ export class CategoryComponent {
   readonly views = inject(ListingViewService);
   private readonly route = inject(ActivatedRoute);
   private readonly dataSvc = inject(DataService);
+  private readonly search = inject(SearchService);
   private readonly cats = inject(CategoryService);
   private readonly seo = inject(SeoService);
 
@@ -122,6 +133,15 @@ export class CategoryComponent {
   readonly fetching = signal(false);
   private fetchSub: Subscription | null = null;
 
+  /** Listings the support team moved since the page was built. */
+  private readonly moved = toSignal(
+    this.route.paramMap.pipe(
+      map(p => p.get('id') ?? ''),
+      switchMap(cat => concat(of<MovedEntry[]>([]), this.search.moved({ cat })))
+    ),
+    { initialValue: [] as MovedEntry[] }
+  );
+
   readonly coverage = COVERAGE;
   readonly label = computed(() => this.cats.label(this.id()));
   readonly sentenceLabel = computed(() => inSentence(this.label()));
@@ -131,11 +151,15 @@ export class CategoryComponent {
   readonly count = computed(() => this.data()?.total ?? this.data()?.entries.length ?? 0);
   private readonly morePages = computed(() => this.loadedPages() < (this.data()?.pages ?? 1));
   readonly list = computed(() => {
-    let l = [...(this.data()?.entries ?? []), ...this.extra()];
+    const built = [...(this.data()?.entries ?? []), ...this.extra()];
+    let l = withMoved(built, this.moved(), built.length >= this.count());
     if (this.openNow()) l = l.filter(e => isOpenNow(e.hours, e.timezone) === true);
     return l;
   });
   readonly hasMore = computed(() => this.list().length > this.limit() || this.morePages());
+
+  /** The category has more listings than can be scrolled through here (CATEGORY_MAX_CHUNKS in build-data.mjs). */
+  readonly cutOff = computed(() => !this.hasMore() && this.count() > (this.data()?.entries.length ?? 0) + this.extra().length);
 
   constructor() {
     // A new category starts from its first chunk again.

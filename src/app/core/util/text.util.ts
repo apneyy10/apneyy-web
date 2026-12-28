@@ -35,6 +35,25 @@ export function tidyCity(s: string): string {
     .join(' ');
 }
 
+/**
+ * Names copied from other sources can carry characters nobody sees, or that show as empty boxes.
+ * The joiners some scripts need (U+200C, U+200D) stay. Same rule as tidyName() in scripts/build-data.mjs.
+ */
+export function tidyName(s: string): string {
+  return (s || '').replace(/[\p{Cc}\p{Co}\u200b\u200e\u200f\u2028-\u202e\u2060\ufeff\ufffd]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** The name in its own script, or nothing when the owner typed the same name twice. */
+export function ownScriptName(native: string, name: string): string {
+  const own = tidyName(native);
+  return own.toLowerCase() === tidyName(name).toLowerCase() ? '' : own;
+}
+
+/** Every listing speaks English, so languages are worth showing only when there is another one. */
+export function spokenLanguages(languages: string[]): string[] {
+  return languages.some(l => l !== 'English') ? languages : [];
+}
+
 /** Lowercase, accent-free text for matching. Keeps Indic and other scripts intact. */
 export function fold(s: string): string {
   return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
