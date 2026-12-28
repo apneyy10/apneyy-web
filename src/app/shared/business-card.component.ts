@@ -4,7 +4,7 @@ import { DirectoryEntry } from '../core/models/directory.model';
 import { LeadsService } from '../core/data/leads.service';
 import { CategoryService } from '../core/data/category.service';
 import { isOpenNow, statusLine } from '../core/util/hours.util';
-import { spokenLanguages } from '../core/util/text.util';
+import { otherLanguages } from '../core/util/text.util';
 import { DIETARY, labelFor } from '../core/constants/listing-options.constant';
 import { CoverComponent } from './cover.component';
 import { SaveButtonComponent } from './save-button.component';
@@ -56,6 +56,11 @@ import { FeaturesService } from '../core/ui/features.service';
           <p class="mt-0.5 text-sm text-ink-2 aslist:hidden"><app-icon class="mr-0.5 text-ink-3" [name]="categoryIcon()" /> {{ categoryLabel() }} <span class="text-ink-4">·</span> {{ e().city }}, {{ e().state }}</p>
           <app-rating class="mt-1.5 aslist:hidden" [rating]="e().rating" [slug]="e().slug" />
         </div>
+        @if (languages().length) {
+          <div class="flex flex-wrap gap-1.5">
+            @for (l of languages(); track l) { <span class="apneyy-badge border border-brand-border bg-brand-light text-brand-ink">{{ l }}</span> }
+          </div>
+        }
         <div class="hidden flex-col items-start gap-1.5 aslist:flex">
           <app-rating [rating]="e().rating" [slug]="e().slug" />
           <p class="text-[13px] text-ink-2">
@@ -78,12 +83,6 @@ import { FeaturesService } from '../core/ui/features.service';
             }
           </div>
         }
-        @if (languages().length) {
-          <p class="flex items-center gap-1.5 text-xs text-ink-3 aslist:hidden">
-            <svg class="h-3.5 w-3.5 shrink-0" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.05 9.5A18 18 0 0 1 6.4 9m6.1 9h7M11 21l5-10 5 10M12.75 5C11.8 10.8 8.1 15.6 3 18.1" /></svg>
-            <span class="truncate">{{ languages().join(' · ') }}</span>
-          </p>
-        }
       </div>
     </article>
   `,
@@ -93,7 +92,10 @@ export class BusinessCardComponent {
   readonly e = input.required<DirectoryEntry>({ alias: 'entry' });
   readonly miles = input<number | null>(null);
   readonly compact = input(false);
-  readonly languages = computed(() => spokenLanguages(this.e().languages));
+  readonly languages = computed(() => {
+    const all = otherLanguages(this.e().languages);
+    return [...all.slice(0, 3).map(l => `${l} spoken`), ...(all.length > 3 ? [`+${all.length - 3} more`] : [])];
+  });
   /** In a `.listings` grid, where the shopper can switch between list and tiles. */
   readonly switchable = input(false);
 

@@ -368,6 +368,39 @@ function neighbours(entries) {
   };
 }
 
+/** How many nearby cities a city's category page links to, and how far away they can be. */
+const NEARBY = 6;
+const NEARBY_MILES = 100;
+
+/**
+ * The closest cities that have a page for a category too, for "Grocery stores near Edison". A city is where the middle
+ * one of its listings is, so that a wrong map pin doesn't move it. `pagesOf` says which categories a city has pages for.
+ */
+function nearbyCities(cities, byCity, pagesOf) {
+  const middle = ns => ns.sort((a, b) => a - b)[ns.length >> 1];
+  const spots = new Map();
+  const withPage = new Map();
+  for (const c of cities) {
+    const pins = byCity.get(c.key).filter(e => e.lat != null && e.lng != null);
+    if (!pins.length) continue;
+    spots.set(c.key, { lat: middle(pins.map(e => e.lat)), lng: middle(pins.map(e => e.lng)) });
+    for (const id of pagesOf(c)) {
+      if (!withPage.has(id)) withPage.set(id, []);
+      withPage.get(id).push(c);
+    }
+  }
+  return (c, id) => {
+    if (!spots.has(c.key)) return [];
+    return (withPage.get(id) ?? [])
+      .filter(o => o !== c)
+      .map(o => ({ key: o.key, city: o.city, state: o.state, count: o.categories[id], miles: distanceKm(spots.get(c.key), spots.get(o.key)) / 1.609344 }))
+      .filter(o => o.miles <= NEARBY_MILES)
+      .sort((a, b) => a.miles - b.miles)
+      .slice(0, NEARBY)
+      .map(o => ({ ...o, miles: Math.max(1, Math.round(o.miles)) }));
+  };
+}
+
 /** How much of phone and street a listing lacks: 0, 1 or 2. An address kept private isn't lacking. */
 const gaps = b => (b.phone ? 0 : 1) + (b.address.line1 || b.hideAddress ? 0 : 1);
 
@@ -571,24 +604,26 @@ async function main() {
   }
   const byCity = new Map(cities.map(c => [c.key, []]));
   for (const e of entries) byCity.get(e.cityKey).push(e);
+
+  // City + category pages ("Restaurants in Edison, NJ"). Same rule as
+  // cityCategoryIndexable() in src/app/core/seo/category-names.ts.
+  const pagesOf = c => {
+    const ids = Object.keys(c.categories);
+    return ids.length < 2 ? [] : ids.filter(id => c.categories[id] >= 2);
+  };
+  const cityCategoryPages = cities.flatMap(c => pagesOf(c).map(id => `/city/${c.key}/${id}`));
+
+  const nearby = nearbyCities(cities, byCity, pagesOf);
   for (const c of cities) {
     write(`city/${c.key.replace('/', '-')}.json`, {
       city: c.city,
       state: c.state,
       key: c.key,
       categoryCounts: c.categories,
+      near: Object.fromEntries(Object.keys(c.categories).map(id => [id, nearby(c, id)]).filter(([, list]) => list.length)),
       entries: compactAll(byCity.get(c.key)),
       sample,
     });
-  }
-
-  // City + category pages ("Restaurants in Edison, NJ"). Same rule as
-  // cityCategoryIndexable() in src/app/core/seo/category-names.ts.
-  const cityCategoryPages = [];
-  for (const c of cities) {
-    const ids = Object.keys(c.categories);
-    if (ids.length < 2) continue;
-    for (const id of ids) if (c.categories[id] >= 2) cityCategoryPages.push(`/city/${c.key}/${id}`);
   }
 
   // A listing with neither phone nor street has too little for a page of its own in search engines: its page opens

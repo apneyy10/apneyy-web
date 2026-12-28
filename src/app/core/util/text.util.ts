@@ -54,6 +54,16 @@ export function spokenLanguages(languages: string[]): string[] {
   return languages.some(l => l !== 'English') ? languages : [];
 }
 
+/** The languages worth pointing out: every listing speaks English, and "Other" says nothing. */
+export function otherLanguages(languages: string[]): string[] {
+  return languages.filter(l => l !== 'English' && l !== 'Other');
+}
+
+/** "A, B and C" */
+export const andList = (items: string[]): string => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(items);
+/** "A, B or C" */
+export const orList = (items: string[]): string => new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(items);
+
 /** Lowercase, accent-free text for matching. Keeps Indic and other scripts intact. */
 export function fold(s: string): string {
   return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
