@@ -12,6 +12,7 @@ import { GeoPoint, LocationService } from '../../core/ui/location.service';
 import { CitySummary } from '../../core/models/directory.model';
 import { SearchPage, SearchService } from '../../core/data/search.service';
 import { EMPTY_FILTERS, SearchFilters, SortKey, fromParams, toParams } from '../../core/util/search.util';
+import { PAGE_SIZE, pageCount, pageOf, pageParam } from '../../core/util/pages.util';
 import { distanceMiles } from '../../core/util/text.util';
 import { DIETARY, PRICE_RANGES, SERVICES } from '../../core/constants/listing-options.constant';
 import { LANGUAGES } from '../../core/constants/languages.constant';
@@ -21,19 +22,17 @@ import { BusinessCardComponent } from '../../shared/business-card.component';
 import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { ToastService } from '../../core/ui/toast.service';
 import { IconComponent } from '../../shared/icon.component';
-import { LoadMoreDirective } from '../../core/ui/load-more.directive';
+import { PagerComponent } from '../../shared/pager.component';
 import { COVERAGE } from '../../core/seo/coverage';
 
-const PAGE = 24;
-
 const hasFilters = (f: SearchFilters) => !!(f.categories.length + f.languages.length + f.dietary.length + f.services.length + f.price.length || f.group || f.openNow);
-/** The API stops here too. Nobody scrolls this far; filters get them there sooner. */
+/** The API stops here too. Nobody goes this far; filters get them there sooner. */
 const MAX_PAGES = 200;
 
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, ViewToggleComponent, CardSkeletonComponent, IconComponent, LoadMoreDirective],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, BusinessCardComponent, ViewToggleComponent, CardSkeletonComponent, IconComponent, PagerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="border-b border-line bg-white/60">
@@ -110,10 +109,10 @@ const MAX_PAGES = 200;
         }
 
         <!-- Results -->
-        <div class="mt-6" data-tour="results">
+        <div id="results" tabindex="-1" class="mt-6 scroll-mt-24 focus:outline-none" data-tour="results">
           @if (loading()) {
             <div class="listings grid gap-5 sm:grid-cols-2 xl:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
-              @for (i of [1, 2, 3, 4, 5, 6]; track i) { <app-card-skeleton /> }
+              @for (i of skeletons; track i) { <app-card-skeleton /> }
             </div>
           } @else if (failed()) {
             <div class="animate-fade-up rounded-3xl border border-dashed border-line bg-white px-6 py-16 text-center">
@@ -145,13 +144,12 @@ const MAX_PAGES = 200;
             }
             <div class="listings grid gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()" [class.opacity-50]="busy()" [attr.aria-busy]="busy()">
               @for (h of shown(); track h.entry.id; let i = $index) {
-                <app-business-card [switchable]="true" class="animate-fade-up" [style.animation-delay.ms]="(i % PAGE) * 35" [entry]="h.entry" [miles]="h.miles" />
+                <app-business-card [switchable]="true" class="animate-fade-up" [style.animation-delay.ms]="i * 35" [entry]="h.entry" [miles]="h.miles" />
               }
             </div>
-            @if (more()) {
-              <div class="mt-10 flex justify-center" (appLoadMore)="loadMore()">
-                <button type="button" class="apneyy-btn-outline" [disabled]="loadingMore()" (click)="loadMore(true)">{{ loadingMore() ? 'Loading…' : 'Show more (' + (total() - shown().length).toLocaleString() + ' left)' }}</button>
-              </div>
+            <app-pager [page]="page()" [pages]="pages()" for="results" [params]="address()" />
+            @if (page() === MAX_PAGES && total() > MAX_PAGES * PAGE_SIZE) {
+              <p class="mt-4 text-center text-sm text-ink-3">These are the first {{ (MAX_PAGES * PAGE_SIZE).toLocaleString() }}. Add a city or a filter to see others.</p>
             }
           }
         </div>
@@ -258,7 +256,9 @@ export class SearchComponent implements OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  readonly PAGE = PAGE;
+  readonly PAGE_SIZE = PAGE_SIZE;
+  readonly MAX_PAGES = MAX_PAGES;
+  readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, i) => i);
   readonly prices = PRICE_RANGES;
   private readonly featuresSvc = inject(FeaturesService);
   readonly features = this.featuresSvc.flags;
@@ -272,14 +272,16 @@ export class SearchComponent implements OnDestroy {
   readonly services = computed(() => SERVICES.filter(s => !s.foodOnly || ['dine_in', 'takeout', 'catering', 'buffet'].includes(s.id)).filter(s => this.featuresSvc.used('services', s.id)));
 
   readonly f = signal<SearchFilters>(fromParams(this.route.snapshot.queryParams));
-  /** Result pages loaded so far for the current search; null until the first answer. */
-  private readonly pages = signal<SearchPage[] | null>(null);
+  readonly page = signal(pageParam(this.route.snapshot.queryParams['page']));
+  /** The page of results on screen; null until the first answer. */
+  private readonly result = signal<SearchPage | null>(null);
+  /** Page 1 of the same search, which alone has the category counts and the closest listings. */
+  private readonly first = signal<SearchPage | null>(null);
+  private firstFor = '';
   readonly failed = signal(false);
-  readonly loading = computed(() => this.pages() === null && !this.failed());
-  /** A changed search is on its way; the old results stay in view until it lands. */
+  readonly loading = computed(() => this.result() === null && !this.failed());
+  /** Another page or a changed search is on its way; the old results stay in view until it lands. */
   readonly busy = signal(false);
-  readonly loadingMore = signal(false);
-  private readonly moreFailed = signal(false);
   private readonly attempt = signal(0);
   /** Counts searches, so an answer to an older one is ignored. */
   private run = 0;
@@ -292,9 +294,10 @@ export class SearchComponent implements OnDestroy {
 
   readonly shown = computed(() => {
     const origin = this.origin();
-    return (this.pages() ?? []).flatMap(p => p.entries.map(entry => ({ entry, miles: p.miles ? (p.miles[entry.id] ?? null) : origin ? distanceMiles(origin, entry) : null })));
+    const p = this.result();
+    return (p?.entries ?? []).map(entry => ({ entry, miles: p?.miles ? (p.miles[entry.id] ?? null) : origin ? distanceMiles(origin, entry) : null }));
   });
-  readonly nearby = computed(() => this.pages()?.[0]?.nearby ?? null);
+  readonly nearby = computed(() => this.first()?.nearby ?? null);
   /** The filters the results on screen are for. New ones apply when their answer lands. */
   private readonly shownFor = signal<SearchFilters>(EMPTY_FILTERS);
   /** Says plainly that these aren't what was asked for, and why they are shown. */
@@ -309,14 +312,13 @@ export class SearchComponent implements OnDestroy {
     const near = `${n.here ? 'in' : 'near'} ${where}`;
     return { title, text: `${n.matches ? `Here are the closest matches, then other places to eat ${near}.` : `Here are places to eat ${near}.`} We don’t have every menu yet, so call to ask about the dish.` };
   });
-  readonly total = computed(() => this.pages()?.[0]?.total ?? 0);
-  readonly partial = computed(() => !!this.pages()?.[0]?.partial);
+  readonly total = computed(() => this.first()?.total ?? 0);
+  readonly pages = computed(() => Math.min(MAX_PAGES, pageCount(this.total())));
+  readonly partial = computed(() => !!this.first()?.partial);
   /** Category counts with every filter applied except category itself. */
-  readonly catCounts = computed(() => this.pages()?.[0]?.categories ?? {});
-  readonly more = computed(() => {
-    const pages = this.pages() ?? [];
-    return this.shown().length < this.total() && pages.length < MAX_PAGES && !!pages[pages.length - 1].entries.length;
-  });
+  readonly catCounts = computed(() => this.first()?.categories ?? {});
+  /** The address of this search, which the page numbers link to. */
+  readonly address = computed(() => toParams(this.f()));
 
   private readonly cities = signal<CitySummary[]>([]);
   readonly cityOptions = computed(() => this.cities().slice(0, 300).map(c => `${c.city}, ${c.state}`));
@@ -353,13 +355,14 @@ export class SearchComponent implements OnDestroy {
       path: '/search',
     });
 
-    // Back/forward and links into /search update the filters.
+    // Back/forward, page numbers and links into /search update the filters and the page.
     this.route.queryParams.pipe(takeUntilDestroyed()).subscribe(p => {
       const next = fromParams(p);
       if (JSON.stringify(next) !== JSON.stringify(untracked(this.f))) {
         this.f.set(next);
         if (next.sort === 'distance') this.locate();
       }
+      this.page.set(pageParam(p['page']));
     });
 
     // Searching happens in the browser only; the prerendered page shows skeletons.
@@ -370,8 +373,9 @@ export class SearchComponent implements OnDestroy {
           this.attempt();
           const f = this.f();
           const origin = this.origin();
+          const page = Math.min(this.page(), MAX_PAGES);
           // Finding the shopper changes their position and then the order: one search for both.
-          const timer = setTimeout(() => void this.search(f, origin), 30);
+          const timer = setTimeout(() => void this.search(f, origin, page), 30);
           onCleanup(() => clearTimeout(timer));
         },
         { allowSignalWrites: true }
@@ -389,45 +393,33 @@ export class SearchComponent implements OnDestroy {
     if (this.urlTimer) clearTimeout(this.urlTimer);
   }
 
-  private async search(f: SearchFilters, origin: GeoPoint | null): Promise<void> {
+  private async search(f: SearchFilters, origin: GeoPoint | null, page: number): Promise<void> {
     const run = ++this.run;
     this.busy.set(true);
-    this.loadingMore.set(false);
-    this.moreFailed.set(false);
     // Nearest first needs to know where they are; locate() sets that, or picks another order.
     if (f.sort === 'distance' && !origin) return;
+    const key = JSON.stringify([f, origin]);
+    const known = this.firstFor === key ? this.first() : null;
     try {
-      const page = await this.api.search(f, origin, 1, PAGE);
+      const [first, asked] = await Promise.all([
+        known ?? this.api.search(f, origin, 1, PAGE_SIZE),
+        page > 1 && !known?.nearby ? this.api.search(f, origin, page, PAGE_SIZE) : null,
+      ]);
       if (run !== this.run) return;
+      this.first.set(first);
+      this.firstFor = key;
+      // An old link can ask for a page that isn't there any more.
+      if (page > this.pages()) return this.page.set(this.pages());
       this.shownFor.set(f);
-      this.pages.set([page]);
+      // The closest listings come all at once.
+      this.result.set(first.nearby ? { ...first, entries: pageOf(first.entries, page) } : (asked ?? first));
       this.failed.set(false);
     } catch {
       if (run !== this.run) return;
-      this.pages.set(null);
+      this.result.set(null);
       this.failed.set(true);
     }
     this.busy.set(false);
-  }
-
-  /** The next page of results. After a failure it waits for the shopper to press the button. */
-  async loadMore(pressed = false): Promise<void> {
-    if (this.busy() || this.loadingMore() || (this.moreFailed() && !pressed)) return;
-    const run = this.run;
-    this.loadingMore.set(true);
-    try {
-      const page = await this.api.search(this.f(), this.origin(), (this.pages()?.length ?? 0) + 1, PAGE);
-      if (run !== this.run) return;
-      // A listing approved in the meantime shifts the pages; don't show one twice.
-      const seen = new Set(this.shown().map(h => h.entry.id));
-      this.pages.update(p => [...(p ?? []), { ...page, entries: page.entries.filter(e => !seen.has(e.id)) }]);
-      this.moreFailed.set(false);
-    } catch {
-      if (run !== this.run) return;
-      this.moreFailed.set(true);
-      if (pressed) this.toast.show('We couldn’t load more results. Please try again.', 'error');
-    }
-    this.loadingMore.set(false);
   }
 
   retry(): void {
@@ -437,6 +429,7 @@ export class SearchComponent implements OnDestroy {
 
   patch(p: Partial<SearchFilters>): void {
     this.f.update(f => ({ ...f, ...p }));
+    this.page.set(1);
     this.syncUrl();
   }
 
@@ -467,6 +460,7 @@ export class SearchComponent implements OnDestroy {
     this.typeTimer = null;
     this.pendingTyped = {};
     this.f.set({ ...EMPTY_FILTERS });
+    this.page.set(1);
     this.syncUrl();
   }
 

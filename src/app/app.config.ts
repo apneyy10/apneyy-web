@@ -23,7 +23,10 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions({
         skipInitialTransition: true,
         onViewTransitionCreated: ({ transition, from, to }) => {
-          if (leafPath(from) === leafPath(to)) transition.skipTransition();
+          if (leafPath(from) !== leafPath(to)) return;
+          // Skipping rejects `ready`, which the console would show as an error on every page number or filter.
+          transition.ready.catch(() => undefined);
+          transition.skipTransition();
         },
       })
     ),

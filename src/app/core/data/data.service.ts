@@ -51,12 +51,18 @@ export class DataService {
     return this.get<CategoryData>(`category/${encodeURIComponent(id)}.json`, d => ({ ...d, entries: expandEntries(d.entries) }));
   }
 
-  /** One later chunk of a big category (n >= 2). Not cached here: the page keeps what it loaded. */
-  categoryPage(id: string, n: number) {
-    return this.http.get<{ entries: Partial<DirectoryEntry>[] }>(`/data/category/${encodeURIComponent(id)}/${n}.json`).pipe(
-      map(d => expandEntries(d?.entries ?? [])),
-      catchError(() => of([] as DirectoryEntry[]))
-    );
+  /** One later chunk of a big category (n >= 2). Fails when it can't be read, and asking again then tries again. */
+  categoryChunk(id: string, n: number): Observable<DirectoryEntry[]> {
+    const path = `category/${encodeURIComponent(id)}/${n}.json`;
+    let req = this.cache.get(path) as Observable<DirectoryEntry[]> | undefined;
+    if (!req) {
+      req = this.http.get<{ entries: Partial<DirectoryEntry>[] }>(`/data/${path}`).pipe(
+        map(d => expandEntries(d.entries)),
+        shareReplay({ bufferSize: 1, refCount: false })
+      );
+      this.cache.set(path, req);
+    }
+    return req;
   }
 
   city(state: string, city: string) {

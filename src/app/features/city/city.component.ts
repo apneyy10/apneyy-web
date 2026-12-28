@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { concat, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { SearchService } from '../../core/data/search.service';
 import { MovedEntry, withMoved } from '../../core/util/entry.util';
+import { askedPage, hydrated } from '../../core/util/hydrated';
+import { PAGE_SIZE, pageCount, pageOf } from '../../core/util/pages.util';
 import { CategoryService } from '../../core/data/category.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
@@ -13,16 +15,15 @@ import { categoryPlural, cityCategoryIndexable, inSentence } from '../../core/se
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
+import { CardSkeletonComponent } from '../../shared/card-skeleton.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { IconComponent } from '../../shared/icon.component';
-import { LoadMoreDirective } from '../../core/ui/load-more.directive';
-
-const PAGE = 24;
+import { PagerComponent } from '../../shared/pager.component';
 
 @Component({
   selector: 'app-city',
   standalone: true,
-  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, LoadMoreDirective],
+  imports: [RouterLink, RevealDirective, BusinessCardComponent, ViewToggleComponent, IconComponent, PagerComponent, CardSkeletonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="relative overflow-hidden bg-ink text-white">
@@ -38,11 +39,9 @@ const PAGE = 24;
           }
         </nav>
         <h1 class="mt-3 animate-fade-up font-display text-4xl font-bold tracking-tight sm:text-5xl">{{ cat() ? catPlural() : 'Businesses' }} in {{ title() }}</h1>
-        <p class="mt-3 text-white/75">
-          @if (cat()) {
-            {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}
-          } @else {
-            {{ data()?.entries?.length ?? 0 }} {{ data()?.entries?.length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}: shopping, services, food and community.
+        <p class="mt-3 min-h-6 text-white/75">
+          @if (data() !== undefined) {
+            {{ list().length }} {{ list().length === 1 ? 'place' : 'places' }} in {{ title() }}, {{ fullState() }}{{ cat() ? '' : ': shopping, services, food and community.' }}
           }
         </p>
       </div>
@@ -60,18 +59,18 @@ const PAGE = 24;
       @if (list().length) {
         <div class="mb-4 flex justify-end"><app-view-toggle /></div>
       }
-      <div class="listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
-        @for (e of list().slice(0, limit()); track e.id; let i = $index) {
+      <div id="listings" tabindex="-1" class="scroll-mt-24 focus:outline-none listings grid gap-5 sm:grid-cols-2 lg:grid-cols-3 listgrid:grid-cols-1 listgrid:gap-0 listgrid:divide-y listgrid:divide-line" [attr.data-view]="views.choice()">
+        @for (e of rows(); track e.id; let i = $index) {
           <app-business-card [switchable]="true" [entry]="e" [appReveal]="i % 3" />
         } @empty {
-          <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
+          @if (data() !== undefined) {
+            <p class="col-span-full rounded-3xl border border-dashed border-line bg-white p-12 text-center text-ink-3">No businesses listed here yet.</p>
+          } @else if (hydrated()) {
+            @for (i of skeletons; track i) { <app-card-skeleton /> }
+          }
         }
       </div>
-      @if (list().length > limit()) {
-        <div class="mt-10 text-center" (appLoadMore)="more()">
-          <button type="button" class="apneyy-btn-outline" (click)="more()">Show more ({{ list().length - limit() }} left)</button>
-        </div>
-      }
+      <app-pager [page]="page()" [pages]="pages()" for="listings" [params]="{}" />
       <div class="mt-10 text-center">
         <a routerLink="/search" [queryParams]="searchParams()" class="apneyy-btn-outline">Search & filter in {{ title() }} →</a>
       </div>
@@ -88,15 +87,13 @@ export class CityComponent {
 
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   readonly cat = computed(() => this.params().get('category') ?? '');
-  /** Cards drawn so far; more are added as the shopper scrolls. */
-  readonly limit = signal(PAGE);
-  readonly data = toSignal<CityData | null>(
+  /** Undefined while it loads. A prerendered page keeps its list on screen until then. */
+  readonly data = toSignal<CityData | null | undefined>(
     this.route.paramMap.pipe(
       map(p => ({ state: p.get('state') ?? '', city: p.get('city') ?? '' })),
       distinctUntilChanged((a, b) => a.state === b.state && a.city === b.city),
-      switchMap(p => this.dataSvc.city(p.state, p.city))
-    ),
-    { initialValue: null }
+      switchMap(p => concat(of(undefined), this.dataSvc.city(p.state, p.city)))
+    )
   );
   readonly title = computed(() => this.data()?.city ?? this.prettyCity());
   readonly fullState = computed(() => stateName(this.data()?.state ?? this.params().get('state') ?? ''));
@@ -124,20 +121,20 @@ export class CityComponent {
   );
   readonly list = computed(() => {
     const built = (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat()));
-    return withMoved(built, this.moved(), true);
+    return withMoved(built, this.hydrated() ? this.moved() : [], true);
   });
+  readonly hydrated = hydrated(() => !!this.data());
+  readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, i) => i);
+  private readonly asked = askedPage(this.hydrated);
+  readonly pages = computed(() => pageCount(this.list().length));
+  readonly page = computed(() => Math.min(this.asked(), this.pages()));
+  readonly rows = computed(() => pageOf(this.list(), this.page()));
 
   private prettyCity(): string {
     return (this.params().get('city') ?? '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
-  more(): void {
-    this.limit.update(n => n + PAGE);
-  }
-
   constructor() {
-    // Another city or category starts from the first 24 cards again.
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(() => this.limit.set(PAGE));
     effect(() => {
       const d = this.data();
       const cat = this.cat();
@@ -145,7 +142,7 @@ export class CityComponent {
     });
   }
 
-  private setSeo(d: CityData | null, cat: string): void {
+  private setSeo(d: CityData | null | undefined, cat: string): void {
     const city = d?.city ?? this.prettyCity();
     const state = d?.state ?? (this.params().get('state') ?? '').toUpperCase();
     const base = this.cityLink();
@@ -166,7 +163,7 @@ export class CityComponent {
                 '@context': 'https://schema.org',
                 '@type': 'ItemList',
                 name: `${plural} in ${city}, ${state}`,
-                itemListElement: this.list().slice(0, 30).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
+                itemListElement: this.list().slice(0, PAGE_SIZE).map((e, i) => ({ '@type': 'ListItem', position: i + 1, url: this.seo.pageUrl(`/business/${e.slug}`), name: e.name })),
               }]
             : []),
         ],

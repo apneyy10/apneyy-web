@@ -405,7 +405,7 @@ function newestMix(entries, groups, count = 12) {
 /** Listings per category data file. Big categories are split so a page never downloads thousands at once. */
 const CATEGORY_CHUNK = 120;
 /**
- * How far a category can be scrolled. Without an end, about a hundred files would hold every restaurant with its phone
+ * How far a category's pages go. Without an end, about a hundred files would hold every restaurant with its phone
  * number. City pages and search have the rest.
  */
 const CATEGORY_MAX_CHUNKS = 5;
@@ -553,7 +553,7 @@ async function main() {
     const list = entries.filter(e => e.category === id || e.extraCategories.includes(id));
     const cityCounts = {};
     for (const e of list) cityCounts[e.cityKey] = (cityCounts[e.cityKey] || 0) + 1;
-    // The page file holds only the first chunk; the rest load as the shopper scrolls.
+    // The page file holds only the first chunk; the rest load when a shopper goes to a page further down.
     const pages = Math.min(CATEGORY_MAX_CHUNKS, Math.max(1, Math.ceil(list.length / CATEGORY_CHUNK)));
     for (let n = 2; n <= pages; n++) {
       write(`category/${id}/${n}.json`, { entries: compactAll(list.slice((n - 1) * CATEGORY_CHUNK, n * CATEGORY_CHUNK)) });

@@ -1,15 +1,18 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { EventService } from '../../core/events/event.service';
 import { CommunityEvent, EVENT_CATEGORIES, EVENT_STATUS_LABELS } from '../../core/events/event.model';
 import { LocationService } from '../../core/ui/location.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { SeoService } from '../../core/seo/seo.service';
 import { ToastService } from '../../core/ui/toast.service';
+import { askedPage, hydrated } from '../../core/util/hydrated';
+import { pageCount, pageOf } from '../../core/util/pages.util';
 import { distanceMiles, fold, plural } from '../../core/util/text.util';
 import { IconComponent } from '../../shared/icon.component';
+import { PagerComponent } from '../../shared/pager.component';
 import { EventCardComponent } from './event-card.component';
 
 type When = 'any' | 'today' | 'weekend' | 'week' | 'month';
@@ -29,7 +32,7 @@ const RADII = [10, 25, 50, 100, 0];
 @Component({
   selector: 'app-events',
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent, EventCardComponent],
+  imports: [FormsModule, RouterLink, IconComponent, EventCardComponent, PagerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="apneyy-container py-10 sm:py-12">
@@ -79,11 +82,12 @@ const RADII = [10, 25, 50, 100, 0];
           @for (i of [1, 2, 3]; track i) { <div class="h-80 animate-pulse rounded-3xl bg-sunk"></div> }
         </div>
       } @else if (shown().length) {
-        <div class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          @for (h of shown(); track h.event.id) {
+        <div id="events" tabindex="-1" class="mt-4 grid scroll-mt-24 gap-5 focus:outline-none sm:grid-cols-2 lg:grid-cols-3">
+          @for (h of rows(); track h.event.id) {
             <app-event-card [event]="h.event" [miles]="h.miles" />
           }
         </div>
+        <app-pager [page]="page()" [pages]="pages()" for="events" [params]="{}" />
       } @else {
         <div class="mt-4 rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center">
           <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-saffron-light text-2xl text-saffron-ink"><app-icon name="calendar" /></span>
@@ -101,8 +105,8 @@ const RADII = [10, 25, 50, 100, 0];
       @if (auth.signedIn() && mine().length) {
         <section class="mt-14" aria-labelledby="mine-h">
           <h2 id="mine-h" class="font-display text-2xl font-bold">Events you submitted</h2>
-          <ul class="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
-            @for (e of mine(); track e.id) {
+          <ul id="my-events" tabindex="-1" class="mt-4 scroll-mt-32 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white focus:outline-none">
+            @for (e of myRows(); track e.id) {
               <li class="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div class="min-w-0 flex-1">
                   @if (e.status === 'verified') {
@@ -120,6 +124,7 @@ const RADII = [10, 25, 50, 100, 0];
               </li>
             }
           </ul>
+          <app-pager [page]="myPage()" [pages]="myPages()" for="my-events" (go)="myAsked.set($event)" />
         </section>
       }
     </div>
@@ -143,6 +148,10 @@ export class EventsComponent implements OnDestroy {
   readonly radius = signal(50);
   readonly sort = signal<Sort>('nearest');
   readonly mine = signal<CommunityEvent[]>([]);
+  readonly myAsked = signal(1);
+  readonly myPages = computed(() => pageCount(this.mine().length));
+  readonly myPage = computed(() => Math.min(this.myAsked(), this.myPages()));
+  readonly myRows = computed(() => pageOf(this.mine(), this.myPage()));
 
   /** Events after the filters, with miles from the shopper when we know where they are. */
   readonly shown = computed(() => {
@@ -167,6 +176,12 @@ export class EventsComponent implements OnDestroy {
     return hits;
   });
 
+  private readonly hydrated = hydrated(() => this.events.loaded());
+  private readonly asked = askedPage(this.hydrated);
+  readonly pages = computed(() => pageCount(this.shown().length));
+  readonly page = computed(() => Math.min(this.asked(), this.pages()));
+  readonly rows = computed(() => pageOf(this.shown(), this.page()));
+
   readonly summary = computed(() => {
     if (!this.events.loaded()) return 'Loading events…';
     const n = this.shown().length;
@@ -182,6 +197,16 @@ export class EventsComponent implements OnDestroy {
     });
     void this.events.start();
     if (this.browser) {
+      // Other filters make another list, which starts at its first page.
+      const router = inject(Router);
+      const filters = computed(() => JSON.stringify([this.where(), this.when(), this.category(), this.radius(), this.sort(), this.origin()]));
+      let before = filters();
+      effect(() => {
+        const now = filters();
+        if (now === before) return;
+        before = now;
+        if (untracked(this.asked) > 1) void router.navigate([], { replaceUrl: true });
+      });
       effect(() => {
         if (this.auth.signedIn()) void this.loadMine();
         else this.mine.set([]);
