@@ -1,6 +1,7 @@
 /**
  * Apneyy legal documents, as supplied by the owner on 11 Dec 2026.
- * Keep the wording as given. Formatting per line:
+ * Keep the wording as given. Added since, in the privacy policy: what "Get Quote"
+ * and "Send Enquiry" collect and pass on (28 Dec 2026). Formatting per line:
  *   "## Heading"   section heading
  *   "- item"       bullet (consecutive bullets form one list)
  *   "! text"       highlighted notice
@@ -125,13 +126,14 @@ By using Apneyy, you confirm you have read and agree to these Terms, including c
     path: '/privacy',
     title: 'Privacy Policy',
     description: 'What Apneyy collects, why, and how we use it.',
-    updated: LEGAL_UPDATED,
+    updated: 'December 28, 2026',
     body: `
 Welcome to Apneyy. We respect your privacy. This policy explains what we collect, why, and how we use it across Apneyy Platforms.
 ## a) Who We Are
 Apneyy is operated and managed from India. Backend operations, data processing, and management are held in India.
 ## b) What We Collect
 - You give us: Name, email, phone, profile photo, reviews, photos, business details, messages.
+- When you ask a business for a quote or send it an enquiry: Name, phone, email, your message, and for insurance your age, the types of insurance and the coverage you need.
 - Automatically: Device, browser, IP, location (if you allow), pages viewed, searches, clicks, app usage.
 - Public Business Data: Business name, category, address, phone, website, hours — from public sources.
 - Cookies: See our Cookie Policy.
@@ -145,7 +147,7 @@ Your private data — like your password, private messages, and payment details 
 ## e) Who We Share With
 - Service providers who help us run Apneyy (hosting, analytics, maps, email) — only what they need.
 - Law enforcement / courts when required by Indian law.
-- Business owners — only your public review / public profile, not your private contact info.
+- Business owners — only your public review / public profile, not your private contact info. The one exception: when you ask a business for a quote or send it an enquiry, we pass your request and your contact details on to that business.
 We do not sell your personal data.
 ## f) No Discrimination
 We do not collect or use your data to discriminate based on origin, nationality, race, religion, gender, caste, ethnicity, language, or disability.
