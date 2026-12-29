@@ -16,6 +16,7 @@ import { ApiService } from '../../core/api/api.service';
 import { fetchLiveBusiness } from '../../core/data/live-business';
 import { DirectoryEntry, PublicBusiness } from '../../core/models/directory.model';
 import { AMENITIES, CONNECTIONS, CUISINES, DIETARY, ORDERING_PLATFORMS, SCHEMA_TYPES, SERVICES, labelFor } from '../../core/constants/listing-options.constant';
+import { ABOUT_CHIPS, aboutParts } from '../../core/util/about.util';
 import { WEEKDAYS, formatRanges, isOpenNow, statusLine, todayKey } from '../../core/util/hours.util';
 import { stateName, countryOf } from '../../core/constants/geography.constant';
 import { RevealDirective } from '../../core/ui/reveal.directive';
@@ -172,7 +173,23 @@ const LANGUAGE_CODES: Record<string, string> = {
             @if (b.description) {
               <section appReveal>
                 <h2 class="font-display text-2xl font-bold">About</h2>
-                <p class="mt-3 whitespace-pre-line leading-relaxed text-ink-2">{{ b.description }}</p>
+                <!-- Everything is always in the page; a long text or list is only folded on screen. -->
+                <div id="about-text" class="mt-3 space-y-4">
+                  @for (part of about(); track $index) {
+                    @if (part.kind === 'list') {
+                      <ul class="flex flex-wrap gap-2">
+                        @for (item of part.items; track $index; let i = $index) {
+                          <li class="max-w-full break-words rounded-full bg-sunk px-3 py-1.5 text-sm text-ink-2" [class.hidden]="part.long && !aboutOpen() && i >= aboutChips">{{ item }}</li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="whitespace-pre-line break-words leading-relaxed text-ink-2" [class.line-clamp-6]="part.long && !aboutOpen()">{{ part.text }}</p>
+                    }
+                  }
+                </div>
+                @if (longAbout()) {
+                  <button type="button" class="mt-2 py-1 font-semibold text-brand hover:underline" aria-controls="about-text" [attr.aria-expanded]="aboutOpen()" (click)="aboutOpen.set(!aboutOpen())">{{ aboutOpen() ? 'View less' : 'View more' }}</button>
+                }
               </section>
             }
 
@@ -367,6 +384,7 @@ export class BusinessComponent {
   readonly lightboxIndex = signal(0);
   readonly reporting = signal(false);
   readonly asking = signal(false);
+  readonly aboutOpen = signal(false);
 
   readonly loaded = toSignal(
     this.route.paramMap.pipe(
@@ -405,6 +423,10 @@ export class BusinessComponent {
     return now ? (now.count ? now : null) : this.b()?.rating;
   });
 
+  /** The description as text and lists of services. Long ones are folded behind one "View more". */
+  readonly about = computed(() => aboutParts(this.b()?.description ?? ''));
+  readonly longAbout = computed(() => this.about().some(p => p.long));
+  readonly aboutChips = ABOUT_CHIPS;
   readonly categoryLabel = computed(() => this.cats.label(this.b()?.category ?? ''));
   readonly categoryIcon = computed(() => this.cats.icon(this.b()?.category ?? ''));
   readonly isFood = computed(() => this.cats.group(this.b()?.category ?? '') === 'food');
@@ -511,6 +533,7 @@ export class BusinessComponent {
   }
 
   private onLoaded(l: Loaded): void {
+    this.aboutOpen.set(false);
     if (l.state === 'missing') {
       this.seo.set({ title: 'Business not found', description: 'This business is not listed on Apneyy.', path: this.router.url.split('?')[0], noindex: true });
       return;
