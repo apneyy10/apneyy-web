@@ -172,7 +172,11 @@ const LANGUAGE_CODES: Record<string, string> = {
             @if (b.description) {
               <section appReveal>
                 <h2 class="font-display text-2xl font-bold">About</h2>
-                <p class="mt-3 whitespace-pre-line leading-relaxed text-ink-2">{{ b.description }}</p>
+                <!-- The whole text is always in the page; a long one is only folded on screen. -->
+                <p id="about-text" class="mt-3 whitespace-pre-line break-words leading-relaxed text-ink-2" [class.line-clamp-6]="longAbout() && !aboutOpen()">{{ b.description }}</p>
+                @if (longAbout()) {
+                  <button type="button" class="mt-2 py-1 font-semibold text-brand hover:underline" aria-controls="about-text" [attr.aria-expanded]="aboutOpen()" (click)="aboutOpen.set(!aboutOpen())">{{ aboutOpen() ? 'Show less' : 'Read more' }}</button>
+                }
               </section>
             }
 
@@ -367,6 +371,7 @@ export class BusinessComponent {
   readonly lightboxIndex = signal(0);
   readonly reporting = signal(false);
   readonly asking = signal(false);
+  readonly aboutOpen = signal(false);
 
   readonly loaded = toSignal(
     this.route.paramMap.pipe(
@@ -405,6 +410,11 @@ export class BusinessComponent {
     return now ? (now.count ? now : null) : this.b()?.rating;
   });
 
+  /** Descriptions can have 2,000 words, so a long one is folded with "Read more". */
+  readonly longAbout = computed(() => {
+    const d = this.b()?.description ?? '';
+    return d.length > 700 || d.split('\n').length > 8;
+  });
   readonly categoryLabel = computed(() => this.cats.label(this.b()?.category ?? ''));
   readonly categoryIcon = computed(() => this.cats.icon(this.b()?.category ?? ''));
   readonly isFood = computed(() => this.cats.group(this.b()?.category ?? '') === 'food');
@@ -511,6 +521,7 @@ export class BusinessComponent {
   }
 
   private onLoaded(l: Loaded): void {
+    this.aboutOpen.set(false);
     if (l.state === 'missing') {
       this.seo.set({ title: 'Business not found', description: 'This business is not listed on Apneyy.', path: this.router.url.split('?')[0], noindex: true });
       return;
