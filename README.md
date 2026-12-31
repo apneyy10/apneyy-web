@@ -92,8 +92,8 @@ and writes each to disk at once, because `ng build` keeps every page in memory a
   `listgrid:` in `tailwind.config.js`), so prerendered pages are right before scripts run.
 - Lists show 10 at a time with page numbers under them (`shared/pager.component.ts`, `core/util/pages.util.ts`). The page is in the
   address (`?page=2`), so Back, reload and sharing keep it. The numbers a phone has no room for are left out by CSS.
-- Every business page has a form: "Get Quote" for insurance (main or extra category), "Send Enquiry" for all others
-  (`features/business/enquiry-dialog.component.ts`). No sign-in needed. The team reads them in the support portal and passes them
+- Every business page has a form: "Get Quote" for insurance, catering, wedding and event businesses and real estate (the list is in
+  `core/util/quotes.util.ts`), "Send Enquiry" for all others (`features/business/enquiry-dialog.component.ts`). Insurance has its own questions. No sign-in needed. The team reads them in the support portal and passes them
   on. The insurance types and coverage amounts are two lists in that file; the API keeps the text that was picked.
   City category pages have the same form in a box beside the listings (`features/business/ask-box.component.ts`). There it goes to
   the first three businesses at once, one request each, and the shopper can untick any of them.

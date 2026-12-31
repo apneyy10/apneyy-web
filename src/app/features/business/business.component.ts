@@ -28,7 +28,8 @@ import { LightboxComponent } from './lightbox.component';
 import { RatingComponent } from '../../shared/rating.component';
 import { ReviewsComponent } from './reviews.component';
 import { ReportDialogComponent } from './report-dialog.component';
-import { EnquiryDialogComponent, EnquiryKind } from './enquiry-dialog.component';
+import { EnquiryDialogComponent } from './enquiry-dialog.component';
+import { askFormFor } from '../../core/util/quotes.util';
 import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../shared/icon.component';
 import { photoSrcset } from '../../core/util/entry.util';
@@ -154,7 +155,7 @@ const LANGUAGE_CODES: Record<string, string> = {
               @if (b.phone) {
                 <a [href]="'tel:' + b.phone" (click)="leads.count(b.id, 'call')" [class]="callButton() + ' !h-11'"><app-icon name="phone" /> Call</a>
               }
-              <button type="button" [class]="askButton() + ' !h-11'" [class.order-first]="askKind() === 'quote'" (click)="asking.set(true)"><app-icon [name]="askIcon()" /> {{ askLabel() }}</button>
+              <button type="button" [class]="askButton() + ' !h-11'" [class.order-first]="quotes()" (click)="asking.set(true)"><app-icon [name]="askIcon()" /> {{ askLabel() }}</button>
               @if (!b.hideAddress) {
                 <a [href]="directionsUrl()" (click)="leads.count(b.id, 'directions')" target="_blank" rel="noopener" class="apneyy-btn-outline !h-11"><app-icon name="navigation" /> Directions</a>
               }
@@ -356,7 +357,7 @@ const LANGUAGE_CODES: Record<string, string> = {
         <app-lightbox [photos]="b.photos" [name]="b.name" [(index)]="lightboxIndex" (closed)="lightbox.set(null)" />
       }
       @if (asking()) {
-        <app-enquiry-dialog [kind]="askKind()" [businesses]="[b]" (closed)="asking.set(false)" />
+        <app-enquiry-dialog [form]="askForm()" [businesses]="[b]" (closed)="asking.set(false)" />
       }
       @if (reporting()) {
         <app-report-dialog [businessId]="b.id" [businessName]="b.name" [returnUrl]="'/business/' + b.slug" (closed)="reporting.set(false)" />
@@ -430,12 +431,13 @@ export class BusinessComponent {
   readonly categoryLabel = computed(() => this.cats.label(this.b()?.category ?? ''));
   readonly categoryIcon = computed(() => this.cats.icon(this.b()?.category ?? ''));
   readonly isFood = computed(() => this.cats.group(this.b()?.category ?? '') === 'food');
-  /** Insurance businesses get "Get Quote" as their main button. All others get "Send Enquiry", next to Call. */
-  readonly askKind = computed<EnquiryKind>(() => ([this.b()?.category, ...(this.b()?.additionalCategories ?? [])].includes('insurance') ? 'quote' : 'enquiry'));
-  readonly askLabel = computed(() => (this.askKind() === 'quote' ? 'Get Quote' : 'Send Enquiry'));
-  readonly askIcon = computed(() => (this.askKind() === 'quote' ? 'file-text' : 'message-square-text'));
-  readonly askButton = computed(() => (this.askKind() === 'quote' || !this.b()?.phone ? 'apneyy-btn-primary' : 'apneyy-btn-outline'));
-  readonly callButton = computed(() => (this.askKind() === 'quote' ? 'apneyy-btn-outline' : 'apneyy-btn-primary'));
+  readonly askForm = computed(() => askFormFor(this.b()?.category ?? '', this.b()?.additionalCategories));
+  /** "Get Quote" is the main button where people ask for a price first. All others get "Send Enquiry", next to Call. */
+  readonly quotes = computed(() => this.askForm() !== 'enquiry');
+  readonly askLabel = computed(() => (this.quotes() ? 'Get Quote' : 'Send Enquiry'));
+  readonly askIcon = computed(() => (this.quotes() ? 'file-text' : 'message-square-text'));
+  readonly askButton = computed(() => (this.quotes() || !this.b()?.phone ? 'apneyy-btn-primary' : 'apneyy-btn-outline'));
+  readonly callButton = computed(() => (this.quotes() ? 'apneyy-btn-outline' : 'apneyy-btn-primary'));
   readonly open = computed(() => (this.b() ? isOpenNow(this.b()!.openingHours, this.b()!.address.timezone) : null));
   readonly status = computed(() => (this.b() ? statusLine(this.b()!.openingHours, this.b()!.address.timezone) : ''));
   readonly connections = computed(() => CONNECTIONS.filter(c => this.b()?.connections.includes(c.id)));

@@ -1,6 +1,7 @@
 import { countryOf, stateName } from '../constants/geography.constant';
 import { DirectoryEntry } from '../models/directory.model';
 import { andList, orList, otherLanguages, plural as counted } from '../util/text.util';
+import { askFormFor } from '../util/quotes.util';
 import { ADVICE, Question } from './category-advice';
 import { inSentence } from './category-names';
 
@@ -18,8 +19,8 @@ export interface CityCategory {
   list: DirectoryEntry[];
 }
 
-/** Insurance gets "Get Quote" and all others "Send Enquiry", as on business pages. */
-export const givesQuotes = (category: string): boolean => category === 'insurance';
+/** The categories with "Get Quote". All others have "Send Enquiry", as on business pages. */
+const givesQuotes = (category: string): boolean => askFormFor(category) !== 'enquiry';
 
 /** Languages other than English, with how many listings speak each, most common first. */
 export function languageCounts(list: DirectoryEntry[]): { name: string; count: number }[] {

@@ -4,9 +4,9 @@ import { RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { andList } from '../../core/util/text.util';
+import { AskForm } from '../../core/util/quotes.util';
 import { IconComponent } from '../../shared/icon.component';
 
-export type EnquiryKind = 'quote' | 'enquiry';
 type Field = 'to' | 'name' | 'phone' | 'age' | 'email' | 'types' | 'coverage' | 'message';
 
 export interface AskedBusiness {
@@ -32,7 +32,8 @@ function looksLikePhone(raw: string): boolean {
 }
 
 /**
- * "Get Quote" for insurance, "Send Enquiry" for everyone else. Our team sees it in the support portal and passes it on.
+ * "Get Quote" for work that is priced per job, "Send Enquiry" for everyone else; see askFormFor().
+ * Our team sees it in the support portal and passes it on.
  * One form can go to several businesses; each gets an enquiry of its own.
  */
 @Component({
@@ -47,7 +48,7 @@ function looksLikePhone(raw: string): boolean {
         @if (done()) {
           <div class="py-2 text-center">
             <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-2xl text-emerald-700"><app-icon name="badge-check" /></span>
-            <h2 id="enquiry-h" tabindex="-1" class="mt-4 font-display text-2xl font-bold outline-none">Thank you! We got your {{ kind() === 'quote' ? 'request' : 'message' }}.</h2>
+            <h2 id="enquiry-h" tabindex="-1" class="mt-4 font-display text-2xl font-bold outline-none">Thank you! We got your {{ quote() ? 'request' : 'message' }}.</h2>
             <p class="mx-auto mt-2 max-w-sm text-sm text-ink-2">Our team passes it on to {{ names(sent()) }}. They can then call, text or email you.</p>
             @if (missed().length) {
               <p role="alert" class="mt-4 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">It did not go through for {{ names(missed()) }}. {{ failed() }}</p>
@@ -63,7 +64,7 @@ function looksLikePhone(raw: string): boolean {
               <h2 id="enquiry-h" class="font-display text-2xl font-bold">{{ title() }}</h2>
               <p class="mt-1 text-sm text-ink-3">
                 @if (several()) { Fill it in once. It goes to everyone you tick. }
-                @else if (kind() === 'quote') { Tell {{ names(businesses()) }} what you need, so they can get back to you with a price. }
+                @else if (quote()) { Tell {{ names(businesses()) }} what you need, so they can get back to you with a price. }
                 @else { Ask {{ names(businesses()) }} about prices, timings or anything else. }
               </p>
             </div>
@@ -89,24 +90,24 @@ function looksLikePhone(raw: string): boolean {
               <input class="apneyy-input" name="name" [(ngModel)]="name" maxlength="100" autocomplete="name" [attr.aria-invalid]="errors().name ? true : null" />
               @if (errors().name; as e) { <span class="apneyy-error block">{{ e }}</span> }
             </label>
-            <div class="grid gap-4" [class]="kind() === 'quote' ? 'grid-cols-[1fr_6rem]' : 'sm:grid-cols-2'">
+            <div class="grid gap-4" [class]="insurance() ? 'grid-cols-[1fr_6rem]' : 'sm:grid-cols-2'">
               <label class="block"><span class="apneyy-label">Phone number</span>
                 <input class="apneyy-input" type="tel" name="phone" [(ngModel)]="phone" maxlength="40" autocomplete="tel" [attr.aria-invalid]="errors().phone ? true : null" />
                 @if (errors().phone; as e) { <span class="apneyy-error block">{{ e }}</span> }
               </label>
-              @if (kind() === 'quote') {
+              @if (insurance()) {
                 <label class="block"><span class="apneyy-label">Age</span>
                   <input class="apneyy-input" name="age" [(ngModel)]="age" inputmode="numeric" maxlength="3" autocomplete="off" [attr.aria-invalid]="errors().age ? true : null" />
                   @if (errors().age; as e) { <span class="apneyy-error block">{{ e }}</span> }
                 </label>
               }
-              <label class="block" [class.col-span-2]="kind() === 'quote'"><span class="apneyy-label">Email{{ kind() === 'quote' ? '' : ' (optional)' }}</span>
+              <label class="block" [class.col-span-2]="insurance()"><span class="apneyy-label">Email{{ insurance() ? '' : ' (optional)' }}</span>
                 <input class="apneyy-input" type="email" name="email" [(ngModel)]="email" maxlength="254" autocomplete="email" [attr.aria-invalid]="errors().email ? true : null" />
                 @if (errors().email; as e) { <span class="apneyy-error block">{{ e }}</span> }
               </label>
             </div>
 
-            @if (kind() === 'quote') {
+            @if (insurance()) {
               <fieldset>
                 <legend class="apneyy-label">Types of insurance required</legend>
                 <div class="flex flex-wrap gap-2" [attr.data-invalid]="errors().types ? '' : null">
@@ -128,8 +129,8 @@ function looksLikePhone(raw: string): boolean {
                 </fieldset>
               }
             } @else {
-              <label class="block"><span class="apneyy-label">Message</span>
-                <textarea class="apneyy-input" name="message" [(ngModel)]="message" rows="4" maxlength="1000" placeholder="What would you like to know?" [attr.aria-invalid]="errors().message ? true : null"></textarea>
+              <label class="block"><span class="apneyy-label">{{ quote() ? 'What do you need?' : 'Message' }}</span>
+                <textarea class="apneyy-input" name="message" [(ngModel)]="message" rows="4" maxlength="1000" [placeholder]="quote() ? 'What, when and where. More details get you a better price.' : 'What would you like to know?'" [attr.aria-invalid]="errors().message ? true : null"></textarea>
                 @if (errors().message; as e) { <span class="apneyy-error block">{{ e }}</span> }
               </label>
             }
@@ -140,6 +141,7 @@ function looksLikePhone(raw: string): boolean {
               Apneyy passes these details on to {{ names(to()) || 'the businesses you tick' }}, so they can call, text or email you about this. See our
               <a routerLink="/privacy" target="_blank" class="font-semibold text-brand underline">Privacy Policy</a>.
             </p>
+            @if (quote()) { <p class="!mt-2 text-xs leading-relaxed text-ink-3">You may be contacted by {{ several() ? 'the businesses you tick' : 'this business' }} and similar businesses in your area.</p> }
           </form>
         }
       </div>
@@ -147,7 +149,7 @@ function looksLikePhone(raw: string): boolean {
   `,
 })
 export class EnquiryDialogComponent implements OnInit {
-  readonly kind = input.required<EnquiryKind>();
+  readonly form = input.required<AskForm>();
   /** Who it goes to. With more than one, the shopper can leave some out. */
   readonly businesses = input.required<AskedBusiness[]>();
   /** What the shopper already said they need: insurance types, or the start of a message. */
@@ -160,7 +162,9 @@ export class EnquiryDialogComponent implements OnInit {
 
   readonly allTypes = INSURANCE_TYPES;
   readonly amounts = COVERAGE;
-  readonly title = computed(() => (this.kind() === 'quote' ? 'Get Quote' : 'Send Enquiry'));
+  readonly insurance = computed(() => this.form() === 'insurance');
+  readonly quote = computed(() => this.form() !== 'enquiry');
+  readonly title = computed(() => (this.quote() ? 'Get Quote' : 'Send Enquiry'));
   readonly several = computed(() => this.businesses().length > 1);
 
   readonly to = signal<AskedBusiness[]>([]);
@@ -184,19 +188,19 @@ export class EnquiryDialogComponent implements OnInit {
   private readonly refused = signal('');
 
   private readonly problems = computed(() => {
-    const quote = this.kind() === 'quote';
+    const insurance = this.insurance();
     const age = /^\d+$/.test(this.age().trim()) ? Number(this.age()) : 0;
     const p: Partial<Record<Field, string>> = {};
     if (!this.to().length) p.to = 'Choose at least one.';
     if (!this.name().trim()) p.name = 'Enter your name.';
     if (!looksLikePhone(this.phone()) || this.phone() === this.refused()) p.phone = PHONE_HELP;
-    if ((quote || this.email().trim()) && !/^\S+@\S+\.\S+$/.test(this.email().trim())) p.email = 'Enter a valid email address.';
-    if (quote) {
+    if ((insurance || this.email().trim()) && !/^\S+@\S+\.\S+$/.test(this.email().trim())) p.email = 'Enter a valid email address.';
+    if (insurance) {
       if (!age || age > 120) p.age = 'Enter your age.';
       else if (age < 18) p.age = 'You need to be 18 or older.';
       if (!this.types().length) p.types = 'Choose at least one.';
       if (this.life() && !this.coverage()) p.coverage = 'Choose an amount.';
-    } else if (!this.message().trim()) p.message = 'Write your message.';
+    } else if (!this.message().trim()) p.message = this.quote() ? 'Write what you need.' : 'Write your message.';
     return p;
   });
   /** Shown from the first try on. Each one goes away as soon as its field is right. */
@@ -249,8 +253,8 @@ export class EnquiryDialogComponent implements OnInit {
   async deliver(to: AskedBusiness[]): Promise<void> {
     this.busy.set(true);
     this.failed.set('');
-    const contact = { kind: this.kind(), name: this.name(), phone: this.phone(), email: this.email() };
-    const details = this.kind() === 'quote'
+    const contact = { kind: this.quote() ? 'quote' : 'enquiry', name: this.name(), phone: this.phone(), email: this.email() };
+    const details = this.insurance()
       ? { age: Number(this.age()), insuranceTypes: this.allTypes.filter(t => this.types().includes(t)), ...(this.life() ? { coverage: this.coverage() } : {}) }
       : { message: this.message() };
     const sent: AskedBusiness[] = [];
