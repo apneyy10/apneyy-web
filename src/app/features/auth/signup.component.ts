@@ -7,6 +7,8 @@ import { ToastService } from '../../core/ui/toast.service';
 import { AuthShellComponent } from './auth-shell.component';
 import { safeNext } from './login.component';
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 @Component({
   selector: 'app-signup',
   standalone: true,
@@ -15,16 +17,17 @@ import { safeNext } from './login.component';
   template: `
     <app-auth-shell heading="Join Apneyy" sub="Free forever. Save places, write reviews and help the community.">
       <form (submit)="submit($event)" class="space-y-4" novalidate>
+        <p class="text-sm text-ink-3">Fields marked <span class="text-brand" aria-hidden="true">*</span> are required.</p>
         <label class="block">
-          <span class="apneyy-label">Your name</span>
+          <span class="apneyy-label">Your name <span class="text-brand" aria-hidden="true">*</span></span>
           <input class="apneyy-input" [(ngModel)]="name" name="name" autocomplete="name" maxlength="80" required />
         </label>
         <label class="block">
-          <span class="apneyy-label">Email</span>
+          <span class="apneyy-label">Email <span class="text-brand" aria-hidden="true">*</span></span>
           <input type="email" class="apneyy-input" [(ngModel)]="email" name="email" autocomplete="email" required />
         </label>
         <label class="block">
-          <span class="apneyy-label">Password</span>
+          <span class="apneyy-label">Password <span class="text-brand" aria-hidden="true">*</span></span>
           <input type="password" class="apneyy-input" [ngModel]="password()" (ngModelChange)="password.set($event)" name="password" autocomplete="new-password" minlength="8" required />
           <span class="mt-2 flex gap-1" aria-hidden="true">
             @for (i of [1, 2, 3, 4]; track i) { <span class="h-1 flex-1 rounded-full transition-colors" [class]="i <= strength() ? strengthColor() : 'bg-line'"></span> }
@@ -32,11 +35,12 @@ import { safeNext } from './login.component';
           <span class="mt-1 block text-xs text-ink-3">{{ strengthText() }}</span>
         </label>
         <label class="flex items-start gap-2.5 text-sm text-ink-2">
-          <input type="checkbox" class="mt-0.5 h-4 w-4 accent-[#a3242f]" [(ngModel)]="agree" name="agree" />
-          <span>I agree to the <a routerLink="/terms" class="font-semibold text-brand underline" target="_blank">Terms of Service</a> and <a routerLink="/privacy" class="font-semibold text-brand underline" target="_blank">Privacy Policy</a>.</span>
+          <input type="checkbox" class="mt-0.5 h-4 w-4 accent-[#a3242f]" [(ngModel)]="agree" name="agree" required />
+          <span><span class="text-brand" aria-hidden="true">*</span> I agree to the <a routerLink="/terms" class="font-semibold text-brand underline" target="_blank">Terms of Service</a> and <a routerLink="/privacy" class="font-semibold text-brand underline" target="_blank">Privacy Policy</a>.</span>
         </label>
         @if (error()) { <p class="animate-fade-in rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ error() }}</p> }
-        <button type="submit" class="apneyy-btn-primary w-full !py-3" [disabled]="busy()">{{ busy() ? 'Creating account…' : 'Create account' }}</button>
+        <button type="submit" class="apneyy-btn-primary w-full !py-3" [disabled]="busy() || !complete()">{{ busy() ? 'Creating account…' : 'Create account' }}</button>
+        @if (!complete()) { <p class="!mt-2 text-center text-xs text-ink-3" role="status">Fill in the fields marked * to continue.</p> }
       </form>
       <p class="mt-6 text-center text-sm text-ink-2">Already have an account? <a routerLink="/login" [queryParams]="{ next: next }" class="font-semibold text-brand hover:underline">Sign in</a></p>
     </app-auth-shell>
@@ -47,9 +51,9 @@ export class SignupComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   readonly next = safeNext(inject(ActivatedRoute).snapshot.queryParamMap.get('next'));
-  name = '';
-  email = '';
-  agree = false;
+  readonly name = signal('');
+  readonly email = signal('');
+  readonly agree = signal(false);
   readonly password = signal('');
   readonly busy = signal(false);
   readonly error = signal('');
@@ -66,17 +70,17 @@ export class SignupComponent {
   readonly strengthColor = computed(() => ['bg-line', 'bg-red-500', 'bg-amber-500', 'bg-lime-500', 'bg-green-600'][this.strength()]);
   readonly strengthText = computed(() => ['At least 8 characters', 'Too weak', 'Okay', 'Good', 'Strong'][this.strength()]);
 
+  /** Every starred field is filled in and right. */
+  readonly complete = computed(() => !!this.name().trim() && EMAIL.test(this.email().trim()) && this.password().length >= 8 && this.agree());
+
   constructor() {
     inject(SeoService).set({ title: 'Create an account', description: 'Join Apneyy for free to save businesses and write reviews.', path: '/signup', noindex: true });
   }
 
   async submit(e: Event): Promise<void> {
     e.preventDefault();
-    if (!this.name.trim()) return this.error.set('Please tell us your name.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.trim())) return this.error.set('Please enter a valid email address.');
-    if (this.password().length < 8) return this.error.set('Your password needs at least 8 characters.');
-    if (!this.agree) return this.error.set('Please tick the box to agree to the Terms of Service and Privacy Policy.');
-    await this.run(() => this.auth.signUp(this.name, this.email, this.password()));
+    if (this.busy() || !this.complete()) return;
+    await this.run(() => this.auth.signUp(this.name(), this.email(), this.password()));
   }
 
   private async run(fn: () => Promise<void>): Promise<void> {

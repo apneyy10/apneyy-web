@@ -132,7 +132,7 @@ Welcome to Apneyy. We respect your privacy. This policy explains what we collect
 ## a) Who We Are
 Apneyy is operated and managed from India. Backend operations, data processing, and management are held in India.
 ## b) What We Collect
-- You give us: Name, email, phone, profile photo, reviews, photos, business details, messages.
+- You give us: Name, email, phone, ZIP code, date of birth and field of work (if you add them), profile photo, reviews, photos, business details, messages.
 - When you ask a business for a quote or send it an enquiry: Name, phone, email, your message, and for insurance your age, the types of insurance and the coverage you need.
 - Automatically: Device, browser, IP, location (if you allow), pages viewed, searches, clicks, app usage.
 - Public Business Data: Business name, category, address, phone, website, hours — from public sources.

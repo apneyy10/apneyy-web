@@ -45,7 +45,11 @@ import { environment } from '../../environments/environment';
           <div data-tour="account" class="relative">
             @if (auth.signedIn()) {
               <button type="button" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-haspopup="menu" class="flex items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-3 transition hover:shadow-card">
-                <span class="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand to-saffron text-sm font-bold text-white">{{ initial() }}</span>
+                @if (auth.member()?.photoURL; as photo) {
+                  <img [src]="photo" alt="" class="h-8 w-8 rounded-full object-cover" />
+                } @else {
+                  <span class="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand to-saffron text-sm font-bold text-white">{{ initial() }}</span>
+                }
                 <span class="hidden max-w-28 truncate text-sm font-semibold sm:inline md:hidden lg:inline">{{ auth.firstName() }}</span>
               </button>
               @if (menu()) {

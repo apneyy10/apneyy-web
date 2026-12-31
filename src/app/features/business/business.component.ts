@@ -32,14 +32,10 @@ import { EnquiryDialogComponent, EnquiryKind } from './enquiry-dialog.component'
 import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../shared/icon.component';
 import { photoSrcset } from '../../core/util/entry.util';
+import { LANGUAGES } from '../../core/constants/languages.constant';
 import { spokenLanguages } from '../../core/util/text.util';
 
 type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[] } | { state: 'missing' } | { state: 'loading' };
-
-const LANGUAGE_CODES: Record<string, string> = {
-  Hindi: 'hi', Punjabi: 'pa', Gujarati: 'gu', Urdu: 'ur', Bengali: 'bn', Tamil: 'ta', Telugu: 'te',
-  Malayalam: 'ml', Kannada: 'kn', Marathi: 'mr', Nepali: 'ne', Sinhala: 'si',
-};
 
 @Component({
   selector: 'app-business',
@@ -121,7 +117,7 @@ const LANGUAGE_CODES: Record<string, string> = {
                 <h1 class="mt-1 font-display text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">{{ b.name }}</h1>
                 @if (b.nameNative) { <p class="mt-0.5 text-lg text-ink-3">{{ b.nameNative }}</p> }
                 @if (b.languageLine; as line) {
-                  <p class="mt-1.5 text-base text-ink-2" [attr.lang]="langCode(line.language)" [attr.dir]="line.language === 'Urdu' ? 'rtl' : null">“{{ line.text }}”
+                  <p class="mt-1.5 text-base text-ink-2" [attr.lang]="langCode(line.language)" [attr.dir]="isRtl(line.language) ? 'rtl' : null">“{{ line.text }}”
                     <span class="ml-1 text-xs font-semibold text-ink-3" lang="en">{{ line.language }}@if (line.english) { · {{ line.english }}}</span>
                   </p>
                 }
@@ -489,7 +485,11 @@ export class BusinessComponent {
   readonly extraCategoryLabels = computed(() => (this.b()?.additionalCategories ?? []).map(c => this.cats.label(c)));
 
   langCode(name: string): string | null {
-    return LANGUAGE_CODES[name] ?? null;
+    return LANGUAGES.find(l => l.name === name && l.code !== 'other')?.code ?? null;
+  }
+
+  isRtl(name: string): boolean {
+    return !!LANGUAGES.find(l => l.name === name)?.rtl;
   }
 
   readonly directionsUrl = computed(() => {

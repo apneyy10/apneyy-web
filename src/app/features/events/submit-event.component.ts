@@ -7,13 +7,14 @@ import { EVENT_CATEGORIES, EVENT_LIMITS, EventCategory, geocodeVenue, timezoneFo
 import { US_STATES } from '../../core/constants/geography.constant';
 import { SeoService } from '../../core/seo/seo.service';
 import { ToastService } from '../../core/ui/toast.service';
+import { PhoneFormatDirective } from '../../shared/phone-format.directive';
 import { IconComponent } from '../../shared/icon.component';
 
 /** Signed-in shoppers tell us about an event. It goes live only after our team checks it. */
 @Component({
   selector: 'app-submit-event',
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent],
+  imports: [FormsModule, RouterLink, IconComponent, PhoneFormatDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="apneyy-container max-w-3xl py-10 sm:py-12">
@@ -115,7 +116,7 @@ import { IconComponent } from '../../shared/icon.component';
             <p class="-mt-2 text-sm text-ink-3">Shown on the event so people can ask questions. Add a phone number or an email.</p>
             <div class="grid gap-4 sm:grid-cols-2">
               <label class="block"><span class="apneyy-label">Organizer name *</span><input class="apneyy-input" name="orgName" [(ngModel)]="m.orgName" maxlength="100" /></label>
-              <label class="block"><span class="apneyy-label">Phone</span><input class="apneyy-input" type="tel" name="orgPhone" [(ngModel)]="m.orgPhone" maxlength="30" /></label>
+              <label class="block"><span class="apneyy-label">Phone</span><input class="apneyy-input" type="tel" appPhoneFormat name="orgPhone" [(ngModel)]="m.orgPhone" maxlength="30" /></label>
               <label class="block"><span class="apneyy-label">Email</span><input class="apneyy-input" type="email" name="orgEmail" [(ngModel)]="m.orgEmail" maxlength="254" /></label>
               <label class="block"><span class="apneyy-label">Website</span><input class="apneyy-input" name="orgWebsite" [(ngModel)]="m.orgWebsite" maxlength="300" inputmode="url" /></label>
             </div>

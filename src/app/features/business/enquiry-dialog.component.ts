@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { andList } from '../../core/util/text.util';
+import { looksLikePhone } from '../../core/util/phone.util';
+import { PhoneFormatDirective } from '../../shared/phone-format.directive';
 import { IconComponent } from '../../shared/icon.component';
 
 export type EnquiryKind = 'quote' | 'enquiry';
@@ -25,12 +27,6 @@ const COVERAGE = ['$500K', '$750K', '$1M'];
 
 const PHONE_HELP = 'Enter a 10-digit phone number, or one that starts with + and the country code.';
 
-/** Only a first check. The API knows which numbers really exist. */
-function looksLikePhone(raw: string): boolean {
-  const digits = raw.replace(/\D/g, '');
-  return raw.trim().startsWith('+') ? digits.length >= 8 && digits.length <= 15 : digits.length === 10 || (digits.length === 11 && digits[0] === '1');
-}
-
 /**
  * "Get Quote" for insurance, "Send Enquiry" for everyone else. Our team sees it in the support portal and passes it on.
  * One form can go to several businesses; each gets an enquiry of its own.
@@ -38,7 +34,7 @@ function looksLikePhone(raw: string): boolean {
 @Component({
   selector: 'app-enquiry-dialog',
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent],
+  imports: [FormsModule, RouterLink, IconComponent, PhoneFormatDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog #box (close)="closed.emit()" (click)="outside($event)" aria-labelledby="enquiry-h"
@@ -91,7 +87,7 @@ function looksLikePhone(raw: string): boolean {
             </label>
             <div class="grid gap-4" [class]="kind() === 'quote' ? 'grid-cols-[1fr_6rem]' : 'sm:grid-cols-2'">
               <label class="block"><span class="apneyy-label">Phone number</span>
-                <input class="apneyy-input" type="tel" name="phone" [(ngModel)]="phone" maxlength="40" autocomplete="tel" [attr.aria-invalid]="errors().phone ? true : null" />
+                <input class="apneyy-input" type="tel" appPhoneFormat name="phone" [(ngModel)]="phone" maxlength="40" autocomplete="tel" [attr.aria-invalid]="errors().phone ? true : null" />
                 @if (errors().phone; as e) { <span class="apneyy-error block">{{ e }}</span> }
               </label>
               @if (kind() === 'quote') {
