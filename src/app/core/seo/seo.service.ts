@@ -17,7 +17,7 @@ export interface PageMeta {
   jsonLd?: object | object[];
 }
 
-const DEFAULT_IMAGE = '/og-image.png';
+const DEFAULT_IMAGE = '/og-image.png?v=2';
 
 /** Title, description, canonical, Open Graph, Twitter and JSON-LD for each page. */
 @Injectable({ providedIn: 'root' })

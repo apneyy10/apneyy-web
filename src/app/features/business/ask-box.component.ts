@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { DirectoryEntry } from '../../core/models/directory.model';
 import { IconComponent } from '../../shared/icon.component';
-import { AskedBusiness, EnquiryDialogComponent, EnquiryKind, INSURANCE_TYPES, Need } from './enquiry-dialog.component';
+import { AskedBusiness, EnquiryDialogComponent, INSURANCE_TYPES, Need } from './enquiry-dialog.component';
+import { AskForm } from '../../core/util/quotes.util';
 
 /** One form goes to this many businesses at most. The API takes 10 an hour from one address. */
 const MOST = 3;
@@ -20,7 +21,7 @@ const MOST = 3;
     <section #card class="apneyy-card p-5" aria-labelledby="ask-h">
       <h2 id="ask-h" class="font-display text-xl font-bold">{{ quote() ? 'Get a free quote' : 'Send an enquiry' }}</h2>
       <p class="mt-1 text-sm text-ink-3">{{ to().length > 1 ? 'One form for ' + to().length + ' ' + what() + '.' : 'It goes to ' + to()[0].name + '.' }}</p>
-      @if (quote()) {
+      @if (form() === 'insurance') {
         <fieldset class="mt-4">
           <legend class="apneyy-label">What do you need?</legend>
           <div class="flex flex-wrap gap-1.5">
@@ -44,19 +45,19 @@ const MOST = 3;
       </div>
     }
     @if (asking(); as a) {
-      <app-enquiry-dialog [kind]="kind()" [businesses]="a.to" [need]="a.need" (closed)="asking.set(null)" />
+      <app-enquiry-dialog [form]="form()" [businesses]="a.to" [need]="a.need" (closed)="asking.set(null)" />
     }
   `,
 })
 export class AskBoxComponent {
-  readonly kind = input.required<EnquiryKind>();
+  readonly form = input.required<AskForm>();
   /** Who these listings are, for example "insurance agents in Fresno". */
   readonly what = input.required<string>();
   /** In the order they are shown. */
   readonly listings = input.required<DirectoryEntry[]>();
 
   readonly types = INSURANCE_TYPES;
-  readonly quote = computed(() => this.kind() === 'quote');
+  readonly quote = computed(() => this.form() !== 'enquiry');
   readonly picked = signal<string[]>([]);
   /** Ones with a phone number first: our team can reach those. */
   readonly to = computed<AskedBusiness[]>(() =>

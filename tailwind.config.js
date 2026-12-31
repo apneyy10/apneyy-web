@@ -8,8 +8,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Maroon, same as the "A" icon (public/logo-a.png), used for the "apneyy" wordmark.
-        logo: '#a3242f',
+        // Deep red, same as the "A" icon (public/logo-mark.png), used for the "apneyy" wordmark.
+        logo: '#8f0617',
         brand: {
           DEFAULT: '#a3242f',
           ink: '#7d1a23',
@@ -88,10 +88,9 @@ module.exports = {
     },
   },
   plugins: [
-    // `aslist:` styles a listing card or its grid when it shows as a list: on phones unless the shopper
-    // picked tiles, and everywhere once they picked the list. CSS decides, so prerendered pages are right
-    // on every screen before any script runs. The grid needs class="listings" and [attr.data-view].
-    plugin(({ addVariant }) => addVariant('aslist', ['@media (max-width: 639.98px) { .listings:not([data-view="tile"]) & }', '.listings[data-view="list"] &'])),
-    plugin(({ addVariant }) => addVariant('listgrid', ['@media (max-width: 639.98px) { &.listings:not([data-view="tile"]) }', '&.listings[data-view="list"]'])),
+    // `aslist:` styles a listing card or its grid when it shows as a list, which is unless the shopper picked
+    // tiles. The grid needs class="listings" and [attr.data-view].
+    plugin(({ addVariant }) => addVariant('aslist', '.listings:not([data-view="tile"]) &')),
+    plugin(({ addVariant }) => addVariant('listgrid', '&.listings:not([data-view="tile"])')),
   ],
 };

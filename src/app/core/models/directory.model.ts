@@ -57,6 +57,8 @@ export interface DirectoryEntry {
   lat: number | null;
   lng: number | null;
   createdAt: number;
+  /** Nobody manages it yet, so its owner can ask to. */
+  claimable: boolean;
 }
 
 export interface FeaturedItem {
@@ -150,6 +152,8 @@ export interface CategoryData {
   total?: number;
   /** Number of data files; entries holds only the first. The rest are category/<id>/<n>.json. */
   pages?: number;
+  /** Lengths of the stretches of listings that rank the same, for takeTurns(). Covers all data files. */
+  ties?: number[];
   entries: DirectoryEntry[];
   cities: CitySummary[];
   sample: boolean;
@@ -167,6 +171,8 @@ export interface CityData {
   categoryCounts: Record<string, number>;
   /** Per category, the closest cities that have a page for it too. Older files lack it. */
   near?: Record<string, NearbyCity[]>;
+  /** Lengths of the stretches of listings that rank the same, for takeTurns(). */
+  ties?: number[];
   entries: DirectoryEntry[];
   sample: boolean;
 }

@@ -47,6 +47,10 @@ npm run images          # fetch stock photos listed in scripts/images/images.jso
 If the API can't be read, the build stops so the current deployment stays live. It never switches to
 sample data on its own.
 
+**Taking turns.** Listings that rank the same change places once a day, at 09:00 UTC. The browser does it, so no build is needed:
+`ties` in the category and city files says which listings are equal, and `takeTurns()` puts them in the day's order. Search does the
+same sums in the API, so all three copies (`turns.util.ts`, `scripts/turns.mjs`, `apneyy-api/src/domain/turns.ts`) must stay the same.
+
 **Against bulk copying.** Anyone can download what is under `public/`, so no file there may hold the whole directory, and a category's
 pages end at 600 listings (`CATEGORY_MAX_CHUNKS` in `scripts/build-data.mjs`); city pages and search have the rest.
 The API gives the full list only to a build that has `APNEYY_EXPORT_KEY`; `apneyy-api/deploy/deploy.sh` puts it in the Amplify app.
@@ -87,13 +91,14 @@ and writes each to disk at once, because `ng build` keeps every page in memory a
   scroll reveal, hero word rotation, stat count-up, carousels with snap, drag and autoplay,
   heart pop on save, skeleton loaders, toasts, bottom-sheet filters on mobile. All respect
   `prefers-reduced-motion`.
-- Listings show as a list on phones (photo, address, Call button) and as tiles on bigger screens. The
-  list/tile switch overrides that and is remembered in the browser. CSS picks the layout (`aslist:` and
-  `listgrid:` in `tailwind.config.js`), so prerendered pages are right before scripts run.
+- Listings show as a list on every screen. The list/tile switch changes that and is remembered in the browser. CSS picks the
+  layout (`aslist:` and `listgrid:` in `tailwind.config.js`), so prerendered pages are right before any script runs.
+- Every card and business page without an owner has a "Claim this business" button (`claimable`), which opens the business site.
+- Anyone can submit an event, signed in or not. The team approves each one before it shows.
 - Lists show 10 at a time with page numbers under them (`shared/pager.component.ts`, `core/util/pages.util.ts`). The page is in the
   address (`?page=2`), so Back, reload and sharing keep it. The numbers a phone has no room for are left out by CSS.
-- Every business page has a form: "Get Quote" for insurance (main or extra category), "Send Enquiry" for all others
-  (`features/business/enquiry-dialog.component.ts`). No sign-in needed. The team reads them in the support portal and passes them
+- Every business page has a form: "Get Quote" for insurance, catering, wedding and event businesses and real estate (the list is in
+  `core/util/quotes.util.ts`), "Send Enquiry" for all others (`features/business/enquiry-dialog.component.ts`). Insurance has its own questions. No sign-in needed. The team reads them in the support portal and passes them
   on. The insurance types and coverage amounts are two lists in that file; the API keeps the text that was picked.
   City category pages have the same form in a box beside the listings (`features/business/ask-box.component.ts`). There it goes to
   the first three businesses at once, one request each, and the shopper can untick any of them.

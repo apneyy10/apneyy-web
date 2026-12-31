@@ -16,6 +16,7 @@ import { ApiService } from '../../core/api/api.service';
 import { fetchLiveBusiness } from '../../core/data/live-business';
 import { DirectoryEntry, PublicBusiness } from '../../core/models/directory.model';
 import { AMENITIES, CONNECTIONS, CUISINES, DIETARY, ORDERING_PLATFORMS, SCHEMA_TYPES, SERVICES, labelFor } from '../../core/constants/listing-options.constant';
+import { claimUrl } from '../../core/util/claim.util';
 import { ABOUT_CHIPS, aboutParts } from '../../core/util/about.util';
 import { WEEKDAYS, formatRanges, isOpenNow, statusLine, todayKey } from '../../core/util/hours.util';
 import { stateName, countryOf } from '../../core/constants/geography.constant';
@@ -28,18 +29,14 @@ import { LightboxComponent } from './lightbox.component';
 import { RatingComponent } from '../../shared/rating.component';
 import { ReviewsComponent } from './reviews.component';
 import { ReportDialogComponent } from './report-dialog.component';
-import { EnquiryDialogComponent, EnquiryKind } from './enquiry-dialog.component';
-import { environment } from '../../../environments/environment';
+import { EnquiryDialogComponent } from './enquiry-dialog.component';
+import { askFormFor } from '../../core/util/quotes.util';
 import { IconComponent } from '../../shared/icon.component';
 import { photoSrcset } from '../../core/util/entry.util';
+import { LANGUAGES } from '../../core/constants/languages.constant';
 import { spokenLanguages } from '../../core/util/text.util';
 
 type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[] } | { state: 'missing' } | { state: 'loading' };
-
-const LANGUAGE_CODES: Record<string, string> = {
-  Hindi: 'hi', Punjabi: 'pa', Gujarati: 'gu', Urdu: 'ur', Bengali: 'bn', Tamil: 'ta', Telugu: 'te',
-  Malayalam: 'ml', Kannada: 'kn', Marathi: 'mr', Nepali: 'ne', Sinhala: 'si',
-};
 
 @Component({
   selector: 'app-business',
@@ -105,7 +102,7 @@ const LANGUAGE_CODES: Record<string, string> = {
             </div>
           }
           @if (b.claimable !== false) {
-            <a [href]="claimUrl()" class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"><app-icon name="badge-check" /> Claim your business</a>
+            <a [href]="claimUrl()" rel="nofollow" class="apneyy-btn-primary mt-4 !rounded-2xl">Claim this business</a>
           }
         </div>
 
@@ -121,7 +118,7 @@ const LANGUAGE_CODES: Record<string, string> = {
                 <h1 class="mt-1 font-display text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">{{ b.name }}</h1>
                 @if (b.nameNative) { <p class="mt-0.5 text-lg text-ink-3">{{ b.nameNative }}</p> }
                 @if (b.languageLine; as line) {
-                  <p class="mt-1.5 text-base text-ink-2" [attr.lang]="langCode(line.language)" [attr.dir]="line.language === 'Urdu' ? 'rtl' : null">“{{ line.text }}”
+                  <p class="mt-1.5 text-base text-ink-2" [attr.lang]="langCode(line.language)" [attr.dir]="isRtl(line.language) ? 'rtl' : null">“{{ line.text }}”
                     <span class="ml-1 text-xs font-semibold text-ink-3" lang="en">{{ line.language }}@if (line.english) { · {{ line.english }}}</span>
                   </p>
                 }
@@ -154,7 +151,7 @@ const LANGUAGE_CODES: Record<string, string> = {
               @if (b.phone) {
                 <a [href]="'tel:' + b.phone" (click)="leads.count(b.id, 'call')" [class]="callButton() + ' !h-11'"><app-icon name="phone" /> Call</a>
               }
-              <button type="button" [class]="askButton() + ' !h-11'" [class.order-first]="askKind() === 'quote'" (click)="asking.set(true)"><app-icon [name]="askIcon()" /> {{ askLabel() }}</button>
+              <button type="button" [class]="askButton() + ' !h-11'" [class.order-first]="quotes()" (click)="asking.set(true)"><app-icon [name]="askIcon()" /> {{ askLabel() }}</button>
               @if (!b.hideAddress) {
                 <a [href]="directionsUrl()" (click)="leads.count(b.id, 'directions')" target="_blank" rel="noopener" class="apneyy-btn-outline !h-11"><app-icon name="navigation" /> Directions</a>
               }
@@ -323,7 +320,7 @@ const LANGUAGE_CODES: Record<string, string> = {
               @if (b.claimable !== false) {
                 <p class="font-semibold">Is this your business?</p>
                 <p class="mt-1 text-ink-3">Claim it for free to add your own photos, hours and details.</p>
-                <a [href]="claimUrl()" class="apneyy-btn-primary mt-3 w-full"><app-icon name="badge-check" /> Claim your business</a>
+                <a [href]="claimUrl()" rel="nofollow" class="apneyy-btn-primary mt-3 w-full !rounded-2xl">Claim this business</a>
                 <hr class="my-4 border-line" />
               }
               <button type="button" class="font-semibold text-ink-2 hover:text-brand" (click)="reporting.set(true)"><span class="inline-flex items-center gap-2"><app-icon name="flag" /> Report a problem</span></button>
@@ -356,7 +353,7 @@ const LANGUAGE_CODES: Record<string, string> = {
         <app-lightbox [photos]="b.photos" [name]="b.name" [(index)]="lightboxIndex" (closed)="lightbox.set(null)" />
       }
       @if (asking()) {
-        <app-enquiry-dialog [kind]="askKind()" [businesses]="[b]" (closed)="asking.set(false)" />
+        <app-enquiry-dialog [form]="askForm()" [businesses]="[b]" (closed)="asking.set(false)" />
       }
       @if (reporting()) {
         <app-report-dialog [businessId]="b.id" [businessName]="b.name" [returnUrl]="'/business/' + b.slug" (closed)="reporting.set(false)" />
@@ -377,7 +374,7 @@ export class BusinessComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly features = inject(FeaturesService).flags;
-  readonly claimUrl = computed(() => `${environment.businessPortalUrl}claim/${encodeURIComponent(this.b()?.id ?? '')}`);
+  readonly claimUrl = computed(() => claimUrl(this.b()?.id ?? ''));
 
   readonly srcset = photoSrcset;
   readonly lightbox = signal<number | null>(null);
@@ -430,12 +427,13 @@ export class BusinessComponent {
   readonly categoryLabel = computed(() => this.cats.label(this.b()?.category ?? ''));
   readonly categoryIcon = computed(() => this.cats.icon(this.b()?.category ?? ''));
   readonly isFood = computed(() => this.cats.group(this.b()?.category ?? '') === 'food');
-  /** Insurance businesses get "Get Quote" as their main button. All others get "Send Enquiry", next to Call. */
-  readonly askKind = computed<EnquiryKind>(() => ([this.b()?.category, ...(this.b()?.additionalCategories ?? [])].includes('insurance') ? 'quote' : 'enquiry'));
-  readonly askLabel = computed(() => (this.askKind() === 'quote' ? 'Get Quote' : 'Send Enquiry'));
-  readonly askIcon = computed(() => (this.askKind() === 'quote' ? 'file-text' : 'message-square-text'));
-  readonly askButton = computed(() => (this.askKind() === 'quote' || !this.b()?.phone ? 'apneyy-btn-primary' : 'apneyy-btn-outline'));
-  readonly callButton = computed(() => (this.askKind() === 'quote' ? 'apneyy-btn-outline' : 'apneyy-btn-primary'));
+  readonly askForm = computed(() => askFormFor(this.b()?.category ?? '', this.b()?.additionalCategories));
+  /** "Get Quote" is the main button where people ask for a price first. All others get "Send Enquiry", next to Call. */
+  readonly quotes = computed(() => this.askForm() !== 'enquiry');
+  readonly askLabel = computed(() => (this.quotes() ? 'Get Quote' : 'Send Enquiry'));
+  readonly askIcon = computed(() => (this.quotes() ? 'file-text' : 'message-square-text'));
+  readonly askButton = computed(() => (this.quotes() || !this.b()?.phone ? 'apneyy-btn-primary' : 'apneyy-btn-outline'));
+  readonly callButton = computed(() => (this.quotes() ? 'apneyy-btn-outline' : 'apneyy-btn-primary'));
   readonly open = computed(() => (this.b() ? isOpenNow(this.b()!.openingHours, this.b()!.address.timezone) : null));
   readonly status = computed(() => (this.b() ? statusLine(this.b()!.openingHours, this.b()!.address.timezone) : ''));
   readonly connections = computed(() => CONNECTIONS.filter(c => this.b()?.connections.includes(c.id)));
@@ -489,7 +487,11 @@ export class BusinessComponent {
   readonly extraCategoryLabels = computed(() => (this.b()?.additionalCategories ?? []).map(c => this.cats.label(c)));
 
   langCode(name: string): string | null {
-    return LANGUAGE_CODES[name] ?? null;
+    return LANGUAGES.find(l => l.name === name && l.code !== 'other')?.code ?? null;
+  }
+
+  isRtl(name: string): boolean {
+    return !!LANGUAGES.find(l => l.name === name)?.rtl;
   }
 
   readonly directionsUrl = computed(() => {
@@ -562,7 +564,7 @@ export class BusinessComponent {
         id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, extraCategories: b.additionalCategories, city: b.address.city, state: b.address.state,
         postalCode: b.address.postalCode, cityKey: b.cityKey, street: b.address.line1, phone: b.phone, rating: b.rating, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
         services: b.services, connections: b.connections, priceRange: b.priceRange, photo: b.photos[0] || '', logo: b.logo, summary: b.description.slice(0, 160),
-        hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt,
+        hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt, claimable: b.claimable !== false,
       });
     }
   }

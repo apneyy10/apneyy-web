@@ -32,7 +32,7 @@ import { environment } from '../../environments/environment';
           <a routerLink="/categories" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Categories</a>
           @if (features().navCities) { <a routerLink="/cities" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Cities</a> }
           <a routerLink="/events" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Events</a>
-          <a [href]="businessUrl + 'find'" class="apneyy-btn-ghost">Claim your business</a>
+          <a [href]="businessUrl + 'find/'" class="apneyy-btn-ghost">Claim your business</a>
         </div>
 
         <div class="ml-auto flex items-center gap-1.5 md:ml-2">
@@ -45,7 +45,11 @@ import { environment } from '../../environments/environment';
           <div data-tour="account" class="relative">
             @if (auth.signedIn()) {
               <button type="button" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-haspopup="menu" class="flex items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-3 transition hover:shadow-card">
-                <span class="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand to-saffron text-sm font-bold text-white">{{ initial() }}</span>
+                @if (auth.member()?.photoURL; as photo) {
+                  <img [src]="photo" alt="" class="h-8 w-8 rounded-full object-cover" />
+                } @else {
+                  <span class="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand to-saffron text-sm font-bold text-white">{{ initial() }}</span>
+                }
                 <span class="hidden max-w-28 truncate text-sm font-semibold sm:inline md:hidden lg:inline">{{ auth.firstName() }}</span>
               </button>
               @if (menu()) {
@@ -75,7 +79,7 @@ import { environment } from '../../environments/environment';
             <a routerLink="/categories" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Categories</a>
             @if (features().navCities) { <a routerLink="/cities" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Cities</a> }
             <a routerLink="/events" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Events</a>
-            <a [href]="businessUrl + 'find'" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Claim your business</a>
+            <a [href]="businessUrl + 'find/'" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Claim your business</a>
             <a [href]="businessUrl" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">List your business</a>
           </div>
         </div>

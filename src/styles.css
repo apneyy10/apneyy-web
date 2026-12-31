@@ -79,6 +79,11 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-2 transition hover:bg-sunk hover:text-ink;
   }
 
+  /* On a listing card, above the link that covers the card. Looks like the Search button. */
+  .apneyy-claim {
+    @apply apneyy-btn-primary relative z-[2] !rounded-2xl;
+  }
+
   .apneyy-card {
     @apply rounded-2xl border border-line bg-white shadow-card;
   }

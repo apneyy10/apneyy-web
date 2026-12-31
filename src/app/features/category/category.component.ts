@@ -13,6 +13,7 @@ import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
 import { BusinessCardComponent } from '../../shared/business-card.component';
 import { MovedEntry, withMoved } from '../../core/util/entry.util';
+import { takeTurns } from '../../core/util/turns.util';
 import { isOpenNow } from '../../core/util/hours.util';
 import { askedPage, hydrated } from '../../core/util/hydrated';
 import { PAGE_SIZE, pageCount, pageOf } from '../../core/util/pages.util';
@@ -71,7 +72,7 @@ import { NotFoundComponent } from '../pages/not-found.component';
         </div>
       </div>
       @if (rows().length || (hydrated() && !ready())) {
-        @if (failed()) {
+        @if (failed() && !ready()) {
           <div class="rounded-3xl border border-dashed border-line bg-white px-6 py-12 text-center">
             <p class="text-ink-3">We couldn’t load this page. Check your connection and try again.</p>
             <button type="button" class="apneyy-btn-primary mt-6" (click)="failed.set(false)">Try again</button>
@@ -132,6 +133,10 @@ export class CategoryComponent {
   readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, i) => i);
   readonly hydrated = hydrated(() => !!this.data());
   private readonly asked = askedPage(this.hydrated);
+  /** The category this page was prerendered for. Its first rows are on screen already, so they stay until all is loaded. */
+  private readonly prerendered = this.router.navigated ? null : this.route.snapshot.paramMap.get('id');
+  /** Kept while the page is open, so its pages stay the same past the change of day. */
+  private readonly today = new Date();
 
   /** Chunks loaded after the first (big categories are split; see build-data.mjs). */
   private readonly extra = signal<DirectoryEntry[]>([]);
@@ -160,17 +165,18 @@ export class CategoryComponent {
   private readonly max = computed(() => (this.chunks() > 1 ? Math.min(this.count(), this.chunks() * this.data()!.entries.length) : this.count()));
   readonly cutOff = computed(() => this.max() < this.count());
   private readonly allLoaded = computed(() => this.loaded() >= this.chunks());
-  /** The start of the category, as far as it is loaded. */
+  /** The category in today's order once all of it is loaded; until then the start of it as it was built. */
   private readonly list = computed(() => {
     const built = [...(this.data()?.entries ?? []), ...this.extra()];
-    const l = withMoved(built, this.hydrated() ? this.moved() : [], built.length >= this.count());
+    const today = this.hydrated() && this.allLoaded() ? takeTurns(built, this.data()?.ties, this.today) : built;
+    const l = withMoved(today, this.hydrated() ? this.moved() : [], built.length >= this.count());
     return this.cutOff() ? l.slice(0, this.max()) : l;
   });
   private readonly shown = computed(() => (this.openNow() ? this.list().filter(e => isOpenNow(e.hours, e.timezone) === true) : this.list()));
   readonly pages = computed(() => pageCount(this.allLoaded() || this.openNow() ? this.shown().length : this.max()));
   readonly page = computed(() => Math.min(this.asked(), this.pages()));
-  /** "Open now" can hide most listings, so its pages are known only once everything is loaded. */
-  readonly ready = computed(() => this.data() !== undefined && (this.allLoaded() || (!this.openNow() && this.list().length >= this.page() * PAGE_SIZE)));
+  /** Today's order needs every chunk. Only the first page of a prerendered category can show before that. */
+  readonly ready = computed(() => this.data() !== undefined && (this.allLoaded() || (!this.openNow() && this.id() === this.prerendered && this.page() === 1)));
   readonly rows = computed(() => (this.ready() ? pageOf(this.shown(), this.page()) : []));
 
   constructor() {
@@ -182,14 +188,9 @@ export class CategoryComponent {
       this.loaded.set(1);
       this.failed.set(false);
     });
-    // A page further down needs every chunk before it too, because a moved listing shifts the ones after it.
     effect(() => {
-      const next = this.loaded() + 1;
-      const first = this.data()?.entries.length;
-      if (!first || this.ready() || this.failed()) return;
-      const enough = Math.ceil((this.page() * PAGE_SIZE) / first);
-      const upTo = this.openNow() ? this.chunks() : Math.min(this.chunks(), Math.max(enough, next));
-      untracked(() => this.load(next, upTo));
+      if (!this.data() || !this.hydrated() || this.allLoaded() || this.failed()) return;
+      untracked(() => this.load(2, this.chunks()));
     });
   }
 

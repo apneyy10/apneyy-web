@@ -48,12 +48,12 @@ export class AuthService {
       m = await this.api.get<Member>('/me/member');
     } catch (e) {
       console.warn('Profile not loaded', e);
-      m = { displayName: u.displayName, email: u.email, photoURL: u.photoURL, savedIds: [], homeCity: '' };
+      m = { displayName: u.displayName, email: u.email, photoURL: u.photoURL, savedIds: [], homeCity: '', phone: '', postalCode: '', birthDate: '', workField: '', workOther: '' };
     }
     if (this.uid() === uid) this.member.set(m);
   }
 
-  async updateMember(patch: Partial<Pick<Member, 'displayName' | 'homeCity' | 'savedIds'>>): Promise<void> {
+  async updateMember(patch: Partial<Omit<Member, 'email'>>): Promise<void> {
     this.member.set(await this.api.patch<Member>('/me/member', patch));
     // The API keeps the account name in step with the profile.
     if (patch.displayName) await this.api.reloadUser().catch(() => undefined);

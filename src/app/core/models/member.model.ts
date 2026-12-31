@@ -5,7 +5,25 @@ export interface Member {
   photoURL: string;
   savedIds: string[];
   homeCity: string;
+  /** From here on: private, never on reviews or anywhere public. */
+  phone: string;
+  postalCode: string;
+  /** YYYY-MM-DD */
+  birthDate: string;
+  workField: string;
+  /** What they do, when workField is 'other'. */
+  workOther: string;
 }
+
+/** The API knows the same ids. */
+export const WORK_FIELDS: readonly { id: string; label: string }[] = [
+  { id: 'trucking', label: 'Trucking' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'retail_warehouse', label: 'Retail / Warehouse' },
+  { id: 'restaurant', label: 'Restaurant' },
+  { id: 'catering_wedding', label: 'Catering / Wedding' },
+  { id: 'other', label: 'Other' },
+];
 
 export interface Review {
   id: string;

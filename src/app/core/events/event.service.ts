@@ -89,9 +89,10 @@ export class EventService {
     return items.map(fromApi);
   }
 
-  /** Sends an event for review. It stays private until staff approve it. */
-  async submit(event: EventSubmission): Promise<string> {
-    return (await this.api.post<{ id: string }>('/me/events', event)).id;
+  /** Sends an event for review. It stays private until staff approve it. `website` is the form's trap for programs. */
+  async submit(event: EventSubmission, website = ''): Promise<string> {
+    const signedIn = !!(await this.api.ready());
+    return (await this.api.post<{ id: string }>(signedIn ? '/me/events' : '/public/events', signedIn ? event : { ...event, website })).id;
   }
 
   /** Withdraw one of your own events while it's still waiting for review. */
@@ -106,7 +107,9 @@ export class EventService {
    */
   async uploadPhoto(file: File): Promise<string> {
     const blob = await fitTo16x9(file);
-    const signed = await this.api.post<{ url: string; fields: Record<string, string>; publicUrl: string }>('/me/uploads', { kind: 'cover', contentType: blob.type, size: blob.size });
+    const photo = { contentType: blob.type, size: blob.size };
+    const [path, body] = (await this.api.ready()) ? ['/me/uploads', { kind: 'cover', ...photo }] : ['/public/events/photo', photo];
+    const signed = await this.api.post<{ url: string; fields: Record<string, string>; publicUrl: string }>(path as string, body as object);
     const form = new FormData();
     Object.entries(signed.fields).forEach(([k, v]) => form.append(k, v));
     form.append('file', blob);
