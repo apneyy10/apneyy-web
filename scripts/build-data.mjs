@@ -25,6 +25,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { turnsOn } from './turns.mjs';
 import { sampleBusinesses } from './sample-data.mjs';
 import { optimizePhotos, ownPhotos, prunePhotos } from './listing-photos.mjs';
 
@@ -532,11 +533,20 @@ async function main() {
 
   // Best first, by the rank the API gives each listing (points for a complete listing, reviews and so on, plus what an
   // admin added). It's used here only: nothing this build writes may hold it. Without one, listings that lack a phone
-  // or street come after the complete ones.
+  // or street come after the complete ones. Equal ones take turns: the site puts them in a new order every day, for
+  // which it gets the lengths of the stretches of equal listings (`ties`), and starts from the order of the build's day.
   const ranks = new Map(raw.map(b => [b.id, num(b.rank) ?? 0]));
   const rank = b => ranks.get(b.id) ?? 0;
-  businesses.sort((a, b) => rank(b) - rank(a) || gaps(a) - gaps(b) || b.createdAt - a.createdAt || a.name.localeCompare(b.name));
+  const turn = turnsOn(new Date());
+  const turns = new Map(businesses.map(b => [b.id, turn(b.id)]));
+  businesses.sort((a, b) => rank(b) - rank(a) || gaps(a) - gaps(b) || turns.get(a.id) - turns.get(b.id) || a.name.localeCompare(b.name));
   const entries = businesses.map(toEntry);
+  const level = new Map(businesses.map(b => [b.id, `${rank(b)}|${gaps(b)}`]));
+  const tiesOf = list => {
+    const ties = [];
+    list.forEach((e, i) => (i && level.get(e.id) === level.get(list[i - 1].id) ? ties[ties.length - 1]++ : ties.push(1)));
+    return ties;
+  };
 
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
@@ -597,6 +607,7 @@ async function main() {
       id,
       total: list.length,
       pages,
+      ties: tiesOf(list.slice(0, pages * CATEGORY_CHUNK)),
       entries: compactAll(list.slice(0, CATEGORY_CHUNK)),
       cities: Object.entries(cityCounts)
         .map(([key, count]) => ({ ...cityMap.get(key), count, categories: undefined }))
@@ -623,6 +634,7 @@ async function main() {
       key: c.key,
       categoryCounts: c.categories,
       near: Object.fromEntries(Object.keys(c.categories).map(id => [id, nearby(c, id)]).filter(([, list]) => list.length)),
+      ties: tiesOf(byCity.get(c.key)),
       entries: compactAll(byCity.get(c.key)),
       sample,
     });

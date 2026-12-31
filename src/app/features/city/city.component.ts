@@ -5,6 +5,7 @@ import { concat, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { DataService } from '../../core/data/data.service';
 import { SearchService } from '../../core/data/search.service';
 import { MovedEntry, withMoved } from '../../core/util/entry.util';
+import { takeTurns } from '../../core/util/turns.util';
 import { askedPage, hydrated } from '../../core/util/hydrated';
 import { plural } from '../../core/util/text.util';
 import { PAGE_SIZE, pageCount, pageOf } from '../../core/util/pages.util';
@@ -166,8 +167,11 @@ export class CityComponent {
     ),
     { initialValue: [] as MovedEntry[] }
   );
+  /** Kept while the page is open, so its pages stay the same past the change of day. */
+  private readonly today = new Date();
   readonly list = computed(() => {
-    const built = (this.data()?.entries ?? []).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat()));
+    const all = this.data()?.entries ?? [];
+    const built = (this.hydrated() ? takeTurns(all, this.data()?.ties, this.today) : all).filter(e => !this.cat() || e.category === this.cat() || (e.extraCategories ?? []).includes(this.cat()));
     return withMoved(built, this.hydrated() ? this.moved() : [], true);
   });
   readonly hydrated = hydrated(() => !!this.data());

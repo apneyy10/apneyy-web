@@ -47,6 +47,10 @@ npm run images          # fetch stock photos listed in scripts/images/images.jso
 If the API can't be read, the build stops so the current deployment stays live. It never switches to
 sample data on its own.
 
+**Taking turns.** Listings that rank the same change places once a day, at 09:00 UTC. The browser does it, so no build is needed:
+`ties` in the category and city files says which listings are equal, and `takeTurns()` puts them in the day's order. Search does the
+same sums in the API, so all three copies (`turns.util.ts`, `scripts/turns.mjs`, `apneyy-api/src/domain/turns.ts`) must stay the same.
+
 **Against bulk copying.** Anyone can download what is under `public/`, so no file there may hold the whole directory, and a category's
 pages end at 600 listings (`CATEGORY_MAX_CHUNKS` in `scripts/build-data.mjs`); city pages and search have the rest.
 The API gives the full list only to a build that has `APNEYY_EXPORT_KEY`; `apneyy-api/deploy/deploy.sh` puts it in the Amplify app.
