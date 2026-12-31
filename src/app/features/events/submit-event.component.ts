@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { ApiError } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventService } from '../../core/events/event.service';
 import { EVENT_CATEGORIES, EVENT_LIMITS, EventCategory, geocodeVenue, timezoneForState, zonedToDate } from '../../core/events/event.model';
@@ -9,7 +10,7 @@ import { SeoService } from '../../core/seo/seo.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { IconComponent } from '../../shared/icon.component';
 
-/** Signed-in shoppers tell us about an event. It goes live only after our team checks it. */
+/** Anyone can tell us about an event, signed in or not. It goes live only after our team checks it. */
 @Component({
   selector: 'app-submit-event',
   standalone: true,
@@ -22,7 +23,7 @@ import { IconComponent } from '../../shared/icon.component';
         <div class="mt-6 rounded-3xl border border-line bg-white p-8 text-center">
           <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-2xl text-emerald-700"><app-icon name="badge-check" /></span>
           <h1 class="mt-4 font-display text-3xl font-bold">Thanks! We got your event.</h1>
-          <p class="mx-auto mt-2 max-w-md text-ink-2">Our team will check the details and it will show on the Events page once it’s approved. You can follow its status on the Events page.</p>
+          <p class="mx-auto mt-2 max-w-md text-ink-2">Our team will check the details and it will show on the Events page once it’s approved.@if (auth.signedIn()) { You can follow its status on the Events page.}</p>
           <div class="mt-6 flex flex-wrap justify-center gap-2">
             <a routerLink="/events" class="apneyy-btn-primary">Back to events</a>
             <button type="button" class="apneyy-btn-outline" (click)="another()">Submit another</button>
@@ -121,6 +122,11 @@ import { IconComponent } from '../../shared/icon.component';
             </div>
           </fieldset>
 
+          <!-- People never see this field, so only a program fills it in. -->
+          <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
+            <label>Leave this empty <input type="text" name="fax_2" [(ngModel)]="trap" tabindex="-1" autocomplete="off" /></label>
+          </div>
+
           @if (error()) { <p role="alert" class="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">{{ error() }}</p> }
 
           <div class="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-6">
@@ -134,7 +140,7 @@ import { IconComponent } from '../../shared/icon.component';
   `,
 })
 export class SubmitEventComponent {
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly events = inject(EventService);
   private readonly toast = inject(ToastService);
 
@@ -144,6 +150,7 @@ export class SubmitEventComponent {
   readonly today = new Date().toISOString().slice(0, 10);
 
   m = blank();
+  trap = '';
   readonly photo = signal('');
   readonly busy = signal(false);
   readonly uploading = signal(false);
@@ -152,9 +159,13 @@ export class SubmitEventComponent {
 
   constructor() {
     inject(SeoService).set({ title: 'Submit an event', description: 'Tell the community about an event near you.', path: '/events/new', noindex: true });
-    const name = this.auth.member()?.displayName || this.auth.user()?.displayName || '';
-    this.m.orgName = name;
-    this.m.orgEmail = this.auth.user()?.email || '';
+    // Whoever is signed in is known a moment after a page opened by its link; what was typed by then stays.
+    const changes = inject(ChangeDetectorRef);
+    void this.auth.start().then(() => {
+      this.m.orgName ||= this.auth.member()?.displayName || this.auth.user()?.displayName || '';
+      this.m.orgEmail ||= this.auth.user()?.email || '';
+      changes.markForCheck();
+    });
   }
 
   syncEnd(): void {
@@ -211,11 +222,11 @@ export class SubmitEventComponent {
         organizer: { name: m.orgName, phone: m.orgPhone, email: m.orgEmail, website: m.orgWebsite },
         price: m.price,
         ticketUrl: m.ticketUrl,
-      });
+      }, this.trap);
       this.done.set(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e: any) {
-      this.error.set(e?.code === 'permission-denied' ? 'We couldn’t accept that event. Check the details and try again.' : 'Couldn’t send your event. Please try again.');
+      this.error.set(e instanceof ApiError && e.status !== 500 ? e.message : 'Couldn’t send your event. Please try again.');
     } finally {
       this.busy.set(false);
     }

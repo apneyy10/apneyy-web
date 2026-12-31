@@ -57,6 +57,8 @@ export interface DirectoryEntry {
   lat: number | null;
   lng: number | null;
   createdAt: number;
+  /** Nobody manages it yet, so its owner can ask to. */
+  claimable: boolean;
 }
 
 export interface FeaturedItem {

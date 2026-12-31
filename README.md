@@ -87,9 +87,10 @@ and writes each to disk at once, because `ng build` keeps every page in memory a
   scroll reveal, hero word rotation, stat count-up, carousels with snap, drag and autoplay,
   heart pop on save, skeleton loaders, toasts, bottom-sheet filters on mobile. All respect
   `prefers-reduced-motion`.
-- Listings show as a list on phones (photo, address, Call button) and as tiles on bigger screens. The
-  list/tile switch overrides that and is remembered in the browser. CSS picks the layout (`aslist:` and
-  `listgrid:` in `tailwind.config.js`), so prerendered pages are right before scripts run.
+- Listings show as a list on every screen. The list/tile switch changes that and is remembered in the browser. CSS picks the
+  layout (`aslist:` and `listgrid:` in `tailwind.config.js`), so prerendered pages are right before any script runs.
+- Every card and business page without an owner has a "Claim this business" button (`claimable`), which opens the business site.
+- Anyone can submit an event, signed in or not. The team approves each one before it shows.
 - Lists show 10 at a time with page numbers under them (`shared/pager.component.ts`, `core/util/pages.util.ts`). The page is in the
   address (`?page=2`), so Back, reload and sharing keep it. The numbers a phone has no room for are left out by CSS.
 - Every business page has a form: "Get Quote" for insurance (main or extra category), "Send Enquiry" for all others

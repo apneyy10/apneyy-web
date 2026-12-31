@@ -44,11 +44,11 @@ const FAQ = [
         }
       </div>
 
-      <div class="apneyy-container pb-16 pt-14 text-center sm:pt-20 lg:pb-24">
+      <div class="apneyy-container pb-10 pt-5 text-center sm:pb-16 sm:pt-20 lg:pb-24">
         @if (features().homeTagline) {
           <p class="apneyy-eyebrow animate-fade-up">Apneyy · “our own”</p>
         }
-        <h1 class="mx-auto mt-4 max-w-4xl animate-fade-up font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink [animation-delay:80ms] sm:text-6xl">
+        <h1 class="mx-auto max-w-4xl animate-fade-up font-display text-3xl font-bold leading-[1.08] tracking-tight text-ink [animation-delay:80ms] sm:mt-4 sm:text-6xl">
           Find
           <span class="relative inline-block min-w-[6ch] text-brand">
             @for (w of [word()]; track w) {
@@ -64,10 +64,10 @@ const FAQ = [
             Shops, salons, restaurants, grocers, wedding pros, temples and everyday services across {{ coverage }}. Free for everyone.
           </p>
         }
-        <div class="relative z-30 mx-auto mt-9 max-w-3xl animate-fade-up text-left [animation-delay:240ms]" data-tour="search">
+        <div class="relative z-30 mx-auto mt-6 max-w-3xl animate-fade-up text-left [animation-delay:240ms] sm:mt-9" data-tour="search">
           <app-search-box />
         </div>
-        <div class="mt-5 flex animate-fade-up flex-wrap justify-center gap-2 [animation-delay:320ms]">
+        <div class="mt-5 hidden animate-fade-up flex-wrap justify-center gap-2 [animation-delay:320ms] sm:flex">
           <span class="py-2 text-sm text-ink-3">Popular:</span>
           @for (p of popular(); track p.label) {
             <a [routerLink]="'/search'" [queryParams]="p.params" class="apneyy-chip !bg-white/80 !py-1.5 backdrop-blur"><app-icon class="text-brand" [name]="p.icon" /> {{ p.label }}</a>

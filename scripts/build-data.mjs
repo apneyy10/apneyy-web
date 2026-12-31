@@ -300,6 +300,8 @@ function toEntry(b) {
     lat: b.address.lat,
     lng: b.address.lng,
     createdAt: b.createdAt,
+    // Only written when it's false.
+    claimable: b.claimable ? null : false,
   };
 }
 
