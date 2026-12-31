@@ -8,8 +8,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Maroon, same as the "A" icon (public/logo-a.png), used for the "apneyy" wordmark.
-        logo: '#a3242f',
+        // Deep red, same as the "A" icon (public/logo-mark.png), used for the "apneyy" wordmark.
+        logo: '#8f0617',
         brand: {
           DEFAULT: '#a3242f',
           ink: '#7d1a23',
