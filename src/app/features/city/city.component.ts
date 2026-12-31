@@ -13,7 +13,8 @@ import { SeoService } from '../../core/seo/seo.service';
 import { CityData } from '../../core/models/directory.model';
 import { stateName } from '../../core/constants/geography.constant';
 import { categoryPlural, cityCategoryIndexable, inSentence } from '../../core/seo/category-names';
-import { CityCategory, cityCategoryDescription, cityCategoryIntro, cityCategoryQuestions, cityCategoryTitle, cityDescription, givesQuotes, languageCounts } from '../../core/seo/city-category';
+import { CityCategory, cityCategoryDescription, cityCategoryIntro, cityCategoryQuestions, cityCategoryTitle, cityDescription, languageCounts } from '../../core/seo/city-category';
+import { askFormFor } from '../../core/util/quotes.util';
 import { RevealDirective } from '../../core/ui/reveal.directive';
 import { ListingViewService } from '../../core/ui/listing-view.service';
 import { ViewToggleComponent } from '../../shared/view-toggle.component';
@@ -93,7 +94,7 @@ import { AskBoxComponent } from '../business/ask-box.component';
         @if (about(); as a) {
           @if (list().length) {
             <div class="mt-10 lg:mt-0">
-              <app-ask-box class="lg:sticky lg:top-24" [kind]="a.quotes ? 'quote' : 'enquiry'" [what]="a.what" [listings]="shown()" />
+              <app-ask-box class="lg:sticky lg:top-24" [form]="a.form" [what]="a.what" [listings]="shown()" />
             </div>
           }
           @if (a.questions.length) {
@@ -192,7 +193,7 @@ export class CityComponent {
     if (!d || !cat) return null;
     const near = (d.near?.[cat] ?? []).map(c => ({ link: `/city/${c.key}/${cat}`, name: `${c.city}, ${c.state}`, note: `${plural(c.count, 'place')}, ${c.miles} mi` }));
     return {
-      quotes: givesQuotes(cat),
+      form: askFormFor(cat),
       what: `${inSentence(this.catPlural())} in ${d.city}`,
       questions: cityCategoryQuestions(this.words()),
       links: [
