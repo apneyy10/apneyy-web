@@ -32,7 +32,7 @@ import { environment } from '../../environments/environment';
           <a routerLink="/categories" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Categories</a>
           @if (features().navCities) { <a routerLink="/cities" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Cities</a> }
           <a routerLink="/events" routerLinkActive="!text-brand" class="apneyy-btn-ghost">Events</a>
-          <a [href]="businessUrl + 'find'" class="apneyy-btn-ghost">Claim your business</a>
+          <a [href]="businessUrl + 'find/'" class="apneyy-btn-ghost">Claim your business</a>
         </div>
 
         <div class="ml-auto flex items-center gap-1.5 md:ml-2">
@@ -79,7 +79,7 @@ import { environment } from '../../environments/environment';
             <a routerLink="/categories" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Categories</a>
             @if (features().navCities) { <a routerLink="/cities" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Cities</a> }
             <a routerLink="/events" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Events</a>
-            <a [href]="businessUrl + 'find'" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Claim your business</a>
+            <a [href]="businessUrl + 'find/'" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">Claim your business</a>
             <a [href]="businessUrl" class="block rounded-xl px-3 py-2.5 font-semibold hover:bg-sunk">List your business</a>
           </div>
         </div>

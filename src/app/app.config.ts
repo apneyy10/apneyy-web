@@ -1,8 +1,10 @@
 import { APP_INITIALIZER, ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { LocationStrategy } from '@angular/common';
 import { ActivatedRouteSnapshot, provideRouter, withComponentInputBinding, withInMemoryScrolling, withViewTransitions } from '@angular/router';
 import { provideClientHydration, withHttpTransferCacheOptions } from '@angular/platform-browser';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { routes } from './app.routes';
+import { TrailingSlashStrategy } from './core/routing/trailing-slash.strategy';
 import { FeaturesService } from './core/ui/features.service';
 import { CategoryService } from './core/data/category.service';
 
@@ -30,6 +32,7 @@ export const appConfig: ApplicationConfig = {
         },
       })
     ),
+    { provide: LocationStrategy, useExisting: TrailingSlashStrategy },
     provideHttpClient(withFetch()),
     // Data fetched while prerendering ships inside the page, so hydration doesn't
     // refetch it. The full directory is excluded: it's big and only search needs it.
