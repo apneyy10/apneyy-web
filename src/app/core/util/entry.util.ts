@@ -37,6 +37,8 @@ export function expandEntry(e: Partial<DirectoryEntry>): DirectoryEntry {
     lat: e.lat ?? null,
     lng: e.lng ?? null,
     createdAt: e.createdAt ?? 0,
+    // Only sent when it's false.
+    claimable: e.claimable !== false,
   };
 }
 

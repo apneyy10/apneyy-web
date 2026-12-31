@@ -5,6 +5,7 @@ import { LeadsService } from '../core/data/leads.service';
 import { CategoryService } from '../core/data/category.service';
 import { isOpenNow, statusLine } from '../core/util/hours.util';
 import { otherLanguages } from '../core/util/text.util';
+import { claimUrl } from '../core/util/claim.util';
 import { DIETARY, labelFor } from '../core/constants/listing-options.constant';
 import { CoverComponent } from './cover.component';
 import { SaveButtonComponent } from './save-button.component';
@@ -69,9 +70,6 @@ import { FeaturesService } from '../core/ui/features.service';
             @if (open() === true) { <span class="text-ink-4">·</span> <span class="font-semibold text-green-800">Open now</span> }
             @else if (open() === false && status()) { <span class="text-ink-4">·</span> {{ status() }} }
           </p>
-          @if (e().phone) {
-            <a [href]="'tel:' + e().phone" (click)="leads.count(e().id, 'call')" class="relative z-[2] mt-0.5 inline-flex h-10 items-center gap-2 rounded-xl border border-brand bg-white px-6 text-sm font-semibold text-brand transition hover:bg-brand-light active:scale-[.98]" [attr.aria-label]="'Call ' + e().name"><app-icon name="phone" /> Call</a>
-          }
         </div>
         @if (!compact() && e().summary) {
           <p class="aslist:hidden sm:aslist:[display:-webkit-box] line-clamp-2 text-sm leading-relaxed text-ink-3">{{ e().summary }}</p>
@@ -80,6 +78,16 @@ import { FeaturesService } from '../core/ui/features.service';
           <div class="mt-auto flex flex-wrap gap-1.5 pt-1 aslist:hidden">
             @for (chip of chips(); track chip) {
               <span class="rounded-full bg-sunk px-2.5 py-1 text-xs font-medium text-ink-2">{{ chip }}</span>
+            }
+          </div>
+        }
+        @if (e().phone || e().claimable) {
+          <div class="flex flex-wrap gap-2 pt-0.5" [class.mt-auto]="!chips().length">
+            @if (e().phone) {
+              <a [href]="'tel:' + e().phone" (click)="leads.count(e().id, 'call')" class="relative z-[2] hidden h-10 items-center gap-2 rounded-2xl border border-brand bg-white px-6 text-sm font-semibold text-brand transition hover:bg-brand-light active:scale-[.98] aslist:inline-flex" [attr.aria-label]="'Call ' + e().name"><app-icon name="phone" /> Call</a>
+            }
+            @if (e().claimable) {
+              <a [href]="claimUrl()" rel="nofollow" class="apneyy-claim">Claim this business</a>
             }
           </div>
         }
@@ -99,14 +107,14 @@ export class BusinessCardComponent {
   /** In a `.listings` grid, where the shopper can switch between list and tiles. */
   readonly switchable = input(false);
 
+  readonly claimUrl = computed(() => claimUrl(this.e().id));
   readonly leads = inject(LeadsService);
   private readonly cats = inject(CategoryService);
   private readonly views = inject(ListingViewService);
   /** The list's photo is small, so it doesn't need the big file. */
   readonly sizes = computed(() => {
-    const choice = this.switchable() ? this.views.choice() : 'tile';
-    if (choice === 'list') return '(min-width: 640px) 11rem, 7rem';
-    return `(min-width: 1024px) 24rem, (min-width: 640px) 50vw, ${choice === 'tile' ? '90vw' : '7rem'}`;
+    if (this.switchable() && this.views.view() === 'list') return '(min-width: 640px) 11rem, 7rem';
+    return '(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 90vw';
   });
   readonly place = computed(() => {
     const e = this.e();

@@ -16,6 +16,7 @@ import { ApiService } from '../../core/api/api.service';
 import { fetchLiveBusiness } from '../../core/data/live-business';
 import { DirectoryEntry, PublicBusiness } from '../../core/models/directory.model';
 import { AMENITIES, CONNECTIONS, CUISINES, DIETARY, ORDERING_PLATFORMS, SCHEMA_TYPES, SERVICES, labelFor } from '../../core/constants/listing-options.constant';
+import { claimUrl } from '../../core/util/claim.util';
 import { ABOUT_CHIPS, aboutParts } from '../../core/util/about.util';
 import { WEEKDAYS, formatRanges, isOpenNow, statusLine, todayKey } from '../../core/util/hours.util';
 import { stateName, countryOf } from '../../core/constants/geography.constant';
@@ -29,7 +30,6 @@ import { RatingComponent } from '../../shared/rating.component';
 import { ReviewsComponent } from './reviews.component';
 import { ReportDialogComponent } from './report-dialog.component';
 import { EnquiryDialogComponent, EnquiryKind } from './enquiry-dialog.component';
-import { environment } from '../../../environments/environment';
 import { IconComponent } from '../../shared/icon.component';
 import { photoSrcset } from '../../core/util/entry.util';
 import { LANGUAGES } from '../../core/constants/languages.constant';
@@ -101,7 +101,7 @@ type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[]
             </div>
           }
           @if (b.claimable !== false) {
-            <a [href]="claimUrl()" class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"><app-icon name="badge-check" /> Claim your business</a>
+            <a [href]="claimUrl()" rel="nofollow" class="apneyy-btn-primary mt-4 !rounded-2xl">Claim this business</a>
           }
         </div>
 
@@ -319,7 +319,7 @@ type Loaded = { state: 'ok'; business: PublicBusiness; similar: DirectoryEntry[]
               @if (b.claimable !== false) {
                 <p class="font-semibold">Is this your business?</p>
                 <p class="mt-1 text-ink-3">Claim it for free to add your own photos, hours and details.</p>
-                <a [href]="claimUrl()" class="apneyy-btn-primary mt-3 w-full"><app-icon name="badge-check" /> Claim your business</a>
+                <a [href]="claimUrl()" rel="nofollow" class="apneyy-btn-primary mt-3 w-full !rounded-2xl">Claim this business</a>
                 <hr class="my-4 border-line" />
               }
               <button type="button" class="font-semibold text-ink-2 hover:text-brand" (click)="reporting.set(true)"><span class="inline-flex items-center gap-2"><app-icon name="flag" /> Report a problem</span></button>
@@ -373,7 +373,7 @@ export class BusinessComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly features = inject(FeaturesService).flags;
-  readonly claimUrl = computed(() => `${environment.businessPortalUrl}claim/${encodeURIComponent(this.b()?.id ?? '')}`);
+  readonly claimUrl = computed(() => claimUrl(this.b()?.id ?? ''));
 
   readonly srcset = photoSrcset;
   readonly lightbox = signal<number | null>(null);
@@ -562,7 +562,7 @@ export class BusinessComponent {
         id: b.id, slug: b.slug, name: b.name, nameNative: b.nameNative, category: b.category, extraCategories: b.additionalCategories, city: b.address.city, state: b.address.state,
         postalCode: b.address.postalCode, cityKey: b.cityKey, street: b.address.line1, phone: b.phone, rating: b.rating, tags: b.tags.slice(0, 8), languages: b.languages, dietary: b.dietary, cuisines: b.cuisines,
         services: b.services, connections: b.connections, priceRange: b.priceRange, photo: b.photos[0] || '', logo: b.logo, summary: b.description.slice(0, 160),
-        hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt,
+        hours: b.openingHours, timezone: b.address.timezone, lat: b.address.lat, lng: b.address.lng, createdAt: b.createdAt, claimable: b.claimable !== false,
       });
     }
   }
